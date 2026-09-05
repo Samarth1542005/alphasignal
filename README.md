@@ -25,10 +25,10 @@ AlphaSignal is a placement-ready, production-grade stock analysis platform that 
 ## Features
 
 ### LSTM Price Prediction
-- Two-layer LSTM neural network trained on 2 years of historical OHLCV data
-- 60-day sequence window for pattern recognition
+- Two-layer LSTM neural network trained on 3 years of historical OHLCV data
+- 120-day sequence window for pattern recognition
 - On-demand training per ticker — works for all 1600+ NSE listed stocks
-- Intelligent caching — trained models are saved as `.h5` + `.pkl` files so subsequent requests are instant
+- Intelligent caching — trained models are saved as `.keras` + `.pkl` files so subsequent requests are instant
 - Predicts the next 7 business days with a chart and table view
 
 ### AI Decision Engine (BUY / SELL / HOLD)
@@ -155,21 +155,23 @@ alphasignal/
 
 ## Run Locally
 
+> For a complete step-by-step guide, see **[SETUP.md](./SETUP.md)**.
+
 ### Prerequisites
-- Python 3.13
-- Node.js 22
-- Anaconda (optional)
+- Python **3.11** (TensorFlow 2.21 requires ≤ Python 3.12)
+- Node.js 18+
 
 ### Backend
 ```bash
 cd alphasignal/backend
-python3 -m venv venv
-source venv/bin/activate
+python3.11 -m venv venv
+source venv/bin/activate       # macOS/Linux
+# .\venv\Scripts\activate      # Windows
 pip install -r requirements.txt
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --port 8000
 ```
 
-Runs on `http://localhost:8000`
+Runs on `http://localhost:8000` · Docs at `http://localhost:8000/docs`
 
 ### Frontend
 ```bash
@@ -183,14 +185,18 @@ Runs on `http://localhost:5173`
 ### Environment Variables
 
 Create `backend/.env`:
-```
+```env
+APP_NAME=AlphaSignal
+DEBUG=False
 NEWS_API_KEY=your_newsapi_key
+FINNHUB_KEY=your_finnhub_key     # optional
 ```
 
-Create `frontend/.env`:
-```
-VITE_SUPABASE_URL=your_supabase_url
+Create `frontend/.env.local`:
+```env
+VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
+VITE_API_URL=http://localhost:8000/api
 ```
 
 ---
@@ -199,25 +205,25 @@ VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
 
 ### LSTM Architecture
 ```
-Input: 60-day closing price sequence
+Input: 120-day sequence (8 features per day)
        ↓
-LSTM Layer 1 (64 units, return_sequences=True)
+LSTM Layer 1 (128 units, return_sequences=True)
        ↓
-Dropout (0.2)
+BatchNormalization + Dropout (0.2)
        ↓
 LSTM Layer 2 (64 units)
        ↓
-Dropout (0.2)
+BatchNormalization + Dropout (0.2)
        ↓
 Dense (32, ReLU)
        ↓
 Dense (1) → Predicted price
 ```
 
-- Optimizer: Adam
-- Loss: Mean Squared Error
-- Early stopping: patience=5
-- Training data: 80/20 train/test split on 2 years of daily data
+- Optimizer: Adam (lr=1e-3)
+- Loss: Huber
+- Early stopping: patience=8
+- Training data: 80/20 train/test split on 3 years of daily data
 
 ### FinBERT
 - Model: `ProsusAI/finbert`
@@ -247,7 +253,7 @@ Row Level Security enabled — users can only access their own holdings.
 ## Author
 
 **Samarth Raut**
-3rd Year — AI & Data Science Engineering
+4th Year — AI & Data Science Engineering
 PICT Pune (Pune Institute of Computer Technology)
 
 [![GitHub](https://img.shields.io/badge/GitHub-Samarth1542005-181717?style=flat-square)](https://github.com/Samarth1542005/alphasignal)

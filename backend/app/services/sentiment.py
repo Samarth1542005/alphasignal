@@ -62,10 +62,10 @@ def _fetch_newsapi(ticker: str, company_name: str = "") -> List[dict]:
     url   = (
         f"https://newsapi.org/v2/everything"
         f"?q={query}&language=en&sortBy=publishedAt&pageSize=10"
-        f"&apiKey={api_key}"
     )
     try:
-        with urllib.request.urlopen(url, timeout=5) as resp:
+        req = urllib.request.Request(url, headers={"X-Api-Key": api_key})
+        with urllib.request.urlopen(req, timeout=5) as resp:
             data = json.loads(resp.read())
             return [
                 {
@@ -112,10 +112,11 @@ def _fetch_finnhub(ticker: str) -> List[dict]:
     week  = (date.today() - timedelta(days=7)).strftime("%Y-%m-%d")
     url   = (
         f"https://finnhub.io/api/v1/company-news"
-        f"?symbol={ticker}&from={week}&to={today}&token={api_key}"
+        f"?symbol={ticker}&from={week}&to={today}"
     )
     try:
-        with urllib.request.urlopen(url, timeout=5) as resp:
+        req = urllib.request.Request(url, headers={"X-Finnhub-Token": api_key})
+        with urllib.request.urlopen(req, timeout=5) as resp:
             return [
                 {
                     "title":        a.get("headline", ""),

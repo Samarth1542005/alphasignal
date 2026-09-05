@@ -1,11 +1,14 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from app.ml.predict import get_predictions
+from app.limiter import limiter
 
 router = APIRouter()
 
 @router.get("/api/stock/{ticker}/predict")
-def predict_stock(ticker: str):
+@limiter.limit("5/minute")
+def predict_stock(request: Request, ticker: str):
     try:
+        ticker = ticker.upper()
         predictions = get_predictions(ticker)
         return {
             "ticker": ticker,

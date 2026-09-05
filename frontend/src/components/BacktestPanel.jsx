@@ -11,14 +11,14 @@ import {
 } from "recharts";
 import { getBacktest } from "../api/stockApi";
 
-const CustomTooltip = ({ active, payload, label }) => {
+const CustomTooltip = ({ active, payload, label, currency }) => {
   if (active && payload && payload.length) {
     return (
       <div className="bg-[#13131a] border border-[#2a2a3a] rounded-lg px-3 py-2">
         <p className="text-gray-400 text-xs mb-1">{label}</p>
         {payload.map((p, i) => (
           <p key={i} style={{ color: p.color }} className="text-xs font-medium">
-            {p.name}: ₹{p.value.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+            {p.name}: {new Intl.NumberFormat("en-IN", { style: "currency", currency, minimumFractionDigits: 2 }).format(p.value)}
           </p>
         ))}
       </div>
@@ -33,7 +33,7 @@ const verdictConfig = {
   poor: { color: "text-red-400", bg: "bg-red-400/10", border: "border-red-400/20", label: "Poor Accuracy" },
 };
 
-const BacktestPanel = ({ ticker }) => {
+const BacktestPanel = ({ ticker, currency = "USD" }) => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -57,7 +57,7 @@ const BacktestPanel = ({ ticker }) => {
   }, [ticker]);
 
   const formatDate = (dateStr) => {
-    const date = new Date(dateStr);
+    const date = new Date(dateStr + "T00:00:00");
     return date.toLocaleDateString("en-IN", { month: "short", day: "numeric" });
   };
 
@@ -105,7 +105,7 @@ const BacktestPanel = ({ ticker }) => {
         <div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
             {[
-              { label: "RMSE", value: `₹${data.rmse}`, desc: "Avg price error", color: "text-blue-400" },
+              { label: "RMSE", value: new Intl.NumberFormat("en-IN", { style: "currency", currency, minimumFractionDigits: 2 }).format(data.rmse), desc: "Avg price error", color: "text-blue-400" },
               { label: "MAPE", value: `${data.mape}%`, desc: "% error from actual", color: "text-amber-400" },
               { label: "Within 2%", value: `${data.within_2pct}%`, desc: "Predictions within 2% of actual", color: "text-purple-400" },
               { label: "Directional", value: `${data.directional_accuracy}%`, desc: "Up/down accuracy", color: "text-emerald-400" },
@@ -134,10 +134,10 @@ const BacktestPanel = ({ ticker }) => {
                   tick={{ fill: "#6b7280", fontSize: 10 }}
                   axisLine={false}
                   tickLine={false}
-                  tickFormatter={(v) => `₹${v.toFixed(0)}`}
-                  width={70}
+                  tickFormatter={(v) => new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(v)}
+                  width={80}
                 />
-                <Tooltip content={<CustomTooltip />} />
+                <Tooltip content={<CustomTooltip currency={currency} />} />
                 <Legend
                   wrapperStyle={{ fontSize: "12px", color: "#6b7280" }}
                 />

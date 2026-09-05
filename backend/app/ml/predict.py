@@ -1,26 +1,9 @@
 import numpy as np
 import pandas as pd
 import pickle
-from tensorflow.keras.models import load_model
-
 from .train import (
-    get_cache_paths, is_cached, train_and_cache,
-    download_and_engineer, SEQ_LEN, N_FEATURES, FEAT_COLS
+    SEQ_LEN, N_FEATURES, FEAT_COLS, get_or_train_artifacts
 )
-
-
-def _load_artifacts(ticker: str):
-    if is_cached(ticker):
-        mp, sp, fp = get_cache_paths(ticker)
-        model = load_model(mp)
-        with open(sp, "rb") as f:
-            close_scaler = pickle.load(f)
-        with open(fp, "rb") as f:
-            feat_scaler = pickle.load(f)
-        df = download_and_engineer(ticker)
-    else:
-        model, close_scaler, feat_scaler, df = train_and_cache(ticker)
-    return model, close_scaler, feat_scaler, df
 
 
 def get_predictions(ticker: str, sentiment_score: float = 0.0):
@@ -28,7 +11,7 @@ def get_predictions(ticker: str, sentiment_score: float = 0.0):
     Predict 7 business days ahead.
     sentiment_score: float [-1, 1] from FinBERT (0.0 = ignore)
     """
-    model, close_scaler, feat_scaler, df = _load_artifacts(ticker)
+    model, close_scaler, feat_scaler, df = get_or_train_artifacts(ticker)
 
     scaled_features = feat_scaler.transform(df[FEAT_COLS].values)
 

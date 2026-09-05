@@ -3,12 +3,15 @@ import pandas as pd
 import yfinance as yf
 import pickle
 import os
+import glob
 from datetime import date
 from sklearn.preprocessing import MinMaxScaler
 from tensorflow.keras.models import Sequential
 from tensorflow.keras.layers import LSTM, Dense, Dropout, BatchNormalization
 from tensorflow.keras.callbacks import EarlyStopping, ReduceLROnPlateau
 from tensorflow.keras.optimizers import Adam
+from tensorflow.keras.models import load_model
+import threading
 
 # ── Constants ────────────────────────────────────────────────────────────────
 SEQ_LEN    = 120        # 2x original (60), still lightweight
@@ -29,6 +32,30 @@ def is_cached(ticker):
     mp, sp, fp = get_cache_paths(ticker)
     return os.path.exists(mp) and os.path.exists(sp) and os.path.exists(fp)
 
+# ── Locks ────────────────────────────────────────────────────────────────────
+_locks = {}
+_locks_lock = threading.Lock()
+
+def get_lock(ticker: str):
+    with _locks_lock:
+        if ticker not in _locks:
+            _locks[ticker] = threading.Lock()
+        return _locks[ticker]
+
+def get_or_train_artifacts(ticker: str):
+    with get_lock(ticker):
+        if is_cached(ticker):
+            mp, sp, fp = get_cache_paths(ticker)
+            model = load_model(mp)
+            with open(sp, "rb") as f:
+                close_scaler = pickle.load(f)
+            with open(fp, "rb") as f:
+                feat_scaler = pickle.load(f)
+            df = download_and_engineer(ticker)
+            return model, close_scaler, feat_scaler, df
+        else:
+            return train_and_cache(ticker)
+
 
 # ── Feature engineering ──────────────────────────────────────────────────────
 def add_features(df: pd.DataFrame) -> pd.DataFrame:
@@ -37,8 +64,8 @@ def add_features(df: pd.DataFrame) -> pd.DataFrame:
 
     # RSI (14-period)
     delta = close.diff()
-    gain  = delta.clip(lower=0).rolling(14).mean()
-    loss  = (-delta.clip(upper=0)).rolling(14).mean()
+    gain  = delta.clip(lower=0).ewm(com=13, min_periods=14).mean()
+    loss  = (-delta.clip(upper=0)).ewm(com=13, min_periods=14).mean()
     df["RSI"] = 100 - (100 / (1 + gain / (loss + 1e-9)))
 
     # MACD (12/26/9)
@@ -99,6 +126,13 @@ def build_model():
 # ── Train + cache ────────────────────────────────────────────────────────────
 def train_and_cache(ticker: str):
     os.makedirs(CACHE_DIR, exist_ok=True)
+
+    safe = ticker.replace(".", "_")
+    for f in glob.glob(os.path.join(CACHE_DIR, f"{safe}_*")):
+        try:
+            os.remove(f)
+        except OSError:
+            pass
 
     df = download_and_engineer(ticker)
     if len(df) < SEQ_LEN + 50:

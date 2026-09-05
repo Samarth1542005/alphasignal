@@ -6,7 +6,7 @@ export default function StockInfo({ info }) {
     return cap
   }
 
-  const symbol = info.currency === 'INR' ? '₹' : '$'
+  const symbol = new Intl.NumberFormat('en-IN', { style: 'currency', currency: info.currency || 'USD' }).formatToParts(0).find(part => part.type === 'currency')?.value || '$'
 
   return (
     <div className="bg-white/[0.03] border border-white/8 rounded-2xl p-6 mb-0">

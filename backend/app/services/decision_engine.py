@@ -83,7 +83,7 @@ def get_decision(ticker: str, period: str = "1y"):
         confidence = min(50 + (abs(score) * 8), 95)
     else:
         decision = "HOLD"
-        confidence = 50 + (abs(score) * 5)
+        confidence = min(50 + (abs(score) * 5), 95)
 
     return {
         "ticker": ticker,

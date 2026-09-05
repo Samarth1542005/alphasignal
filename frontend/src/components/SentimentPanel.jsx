@@ -125,7 +125,7 @@ const SentimentPanel = ({ ticker }) => {
                 {data.headlines.map((h, i) => (
                   <a
                     key={h.url || i}
-                    href={h.url}
+                    href={h.url || undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="bg-[#13131a] border border-[#1e1e2e] rounded-xl p-4 hover:border-white/10 transition-all duration-200 block"

@@ -10,13 +10,13 @@ import {
 } from "recharts";
 import { getPrediction } from "../api/stockApi";
 
-const CustomTooltip = ({ active, payload, label }) => {
+const CustomTooltip = ({ active, payload, label, currency }) => {
   if (active && payload && payload.length) {
     return (
       <div className="bg-[#13131a] border border-[#2a2a3a] rounded-lg px-3 py-2">
         <p className="text-gray-400 text-xs mb-1">{label}</p>
         <p className="text-emerald-400 font-semibold text-sm">
-          ₹{payload[0].value.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+          {new Intl.NumberFormat("en-IN", { style: "currency", currency, minimumFractionDigits: 2 }).format(payload[0].value)}
         </p>
       </div>
     );
@@ -24,7 +24,7 @@ const CustomTooltip = ({ active, payload, label }) => {
   return null;
 };
 
-const PredictionPanel = ({ ticker }) => {
+const PredictionPanel = ({ ticker, currency = "USD" }) => {
   const [predictions, setPredictions] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -48,7 +48,7 @@ const PredictionPanel = ({ ticker }) => {
   }, [ticker]);
 
   const formatDate = (dateStr) => {
-    const date = new Date(dateStr);
+    const date = new Date(dateStr + "T00:00:00");
     return date.toLocaleDateString("en-IN", { month: "short", day: "numeric" });
   };
 
@@ -69,7 +69,7 @@ const PredictionPanel = ({ ticker }) => {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-white font-semibold text-lg">7-Day Price Prediction</h2>
-          <p className="text-gray-500 text-sm mt-0.5">LSTM model forecast</p>
+          <p className="text-gray-500 text-sm mt-0.5">LSTM model forecast. (Note: Auxiliary features are frozen during the 7-day rollout)</p>
         </div>
         <span className="text-xs text-emerald-400 bg-emerald-400/10 border border-emerald-400/20 px-3 py-1 rounded-full">
           AI Powered
@@ -113,10 +113,10 @@ const PredictionPanel = ({ ticker }) => {
                   tick={{ fill: "#6b7280", fontSize: 11 }}
                   axisLine={false}
                   tickLine={false}
-                  tickFormatter={(v) => `₹${v.toFixed(0)}`}
-                  width={70}
+                  tickFormatter={(v) => new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(v)}
+                  width={80}
                 />
-                <Tooltip content={<CustomTooltip />} />
+                <Tooltip content={<CustomTooltip currency={currency} />} />
                 <Area
                   type="monotone"
                   dataKey="price"
@@ -151,14 +151,14 @@ const PredictionPanel = ({ ticker }) => {
                       className="border-b border-[#1e1e2e] last:border-0 hover:bg-[#13131a] transition-colors"
                     >
                       <td className="px-4 py-3 text-gray-300">
-                        {new Date(p.date).toLocaleDateString("en-IN", {
+                        {new Date(p.date + "T00:00:00").toLocaleDateString("en-IN", {
                           weekday: "short",
                           month: "short",
                           day: "numeric",
                         })}
                       </td>
                       <td className="px-4 py-3 text-right text-white font-medium">
-                        ₹{p.predicted_price.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                        {new Intl.NumberFormat("en-IN", { style: "currency", currency, minimumFractionDigits: 2 }).format(p.predicted_price)}
                       </td>
                       <td className={`px-4 py-3 text-right font-medium ${isPositive ? "text-emerald-400" : "text-red-400"}`}>
                         {i === 0 ? "—" : `${isPositive ? "+" : ""}${changePct}%`}

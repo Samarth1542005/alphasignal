@@ -1,27 +1,20 @@
-import yfinance as yf
 import pandas as pd
-import concurrent.futures
+from app.services.yf_client import fetch_info, fetch_fast_info, fetch_history
+
 
 def get_stock_history(ticker: str, period: str = "1y", interval: str = None):
     try:
-        stock = yf.Ticker(ticker)
-
         if interval is None:
             if period == "1d":
                 interval = "5m"
-            elif period == "5d":
-                interval = "1h"
-            elif period == "1mo":
+            elif period in ("5d", "1mo"):
                 interval = "1h"
             else:
                 interval = "1d"
 
-        if period == "1d":
-            df = stock.history(period="1d", interval="5m")
-        else:
-            df = stock.history(period=period, interval=interval)
+        df = fetch_history(ticker, period=period, interval=interval)
 
-        if df.empty:
+        if df is None or df.empty:
             return None
 
         df = df.reset_index()
@@ -32,7 +25,7 @@ def get_stock_history(ticker: str, period: str = "1y", interval: str = None):
         df["Date"] = pd.to_datetime(df["Date"])
 
         if hasattr(df["Date"].dt, "tz") and df["Date"].dt.tz is not None:
-            df["Date"] = df["Date"].dt.tz_localize(None)
+            df["Date"] = df["Date"].dt.tz_convert(None)
 
         if period == "1d":
             df["Date"] = df["Date"].dt.strftime("%H:%M")
@@ -51,16 +44,6 @@ def get_stock_history(ticker: str, period: str = "1y", interval: str = None):
         return None
 
 
-def _fetch_info_with_timeout(stock, timeout: int = 12):
-    """Fetch stock.info with a hard timeout to avoid hanging requests."""
-    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-        future = executor.submit(lambda: stock.info)
-        try:
-            return future.result(timeout=timeout)
-        except concurrent.futures.TimeoutError:
-            return {}
-
-
 def _safe_fi(fi, *attrs):
     """Try multiple attribute names on fast_info, return first non-None non-zero value."""
     for attr in attrs:
@@ -75,12 +58,8 @@ def _safe_fi(fi, *attrs):
 
 def get_stock_info(ticker: str):
     try:
-        stock = yf.Ticker(ticker)
-
-        # fast_info is lightweight and doesn't hang
-        fi = stock.fast_info
-        # info can hang for slow tickers; cap at 12 s then fall back to {}
-        info = _fetch_info_with_timeout(stock, timeout=12)
+        fi   = fetch_fast_info(ticker)
+        info = fetch_info(ticker)
 
         # Try both snake_case and camelCase attribute names across yfinance versions
         current_price = (

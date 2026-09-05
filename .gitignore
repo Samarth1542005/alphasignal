@@ -1,5 +1,6 @@
 # Virtual Environment
 backend/venv/
+backend/venv-applesilicon/
 
 # Python cache
 __pycache__/
@@ -30,4 +31,4 @@ node_modules/
 
 # Build files
 dist/
-build/
+build/venv-applesilicon/

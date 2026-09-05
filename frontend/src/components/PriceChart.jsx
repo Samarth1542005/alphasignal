@@ -18,7 +18,7 @@ export default function PriceChart({ ticker, currency }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
 
-  const symbol = currency === 'INR' ? '₹' : '$'
+  const symbol = new Intl.NumberFormat('en-IN', { style: 'currency', currency: currency || 'USD' }).formatToParts(0).find(part => part.type === 'currency')?.value || '$'
 
   useEffect(() => {
     const fetchHistory = async () => {

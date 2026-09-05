@@ -1,24 +1,12 @@
 import numpy as np
 import pickle
-from tensorflow.keras.models import load_model
-
 from .train import (
-    get_cache_paths, is_cached, train_and_cache,
-    download_and_engineer, SEQ_LEN, N_FEATURES, FEAT_COLS
+    SEQ_LEN, N_FEATURES, FEAT_COLS, get_or_train_artifacts
 )
 
 
 def run_backtest(ticker: str):
-    if is_cached(ticker):
-        mp, sp, fp = get_cache_paths(ticker)
-        model = load_model(mp)
-        with open(sp, "rb") as f:
-            close_scaler = pickle.load(f)
-        with open(fp, "rb") as f:
-            feat_scaler = pickle.load(f)
-        df = download_and_engineer(ticker)
-    else:
-        model, close_scaler, feat_scaler, df = train_and_cache(ticker)
+    model, close_scaler, feat_scaler, df = get_or_train_artifacts(ticker)
 
     scaled_features = feat_scaler.transform(df[FEAT_COLS].values)
     actual_prices   = df["Close"].values.flatten()
@@ -48,7 +36,7 @@ def run_backtest(ticker: str):
 
     rmse = round(float(np.sqrt(np.mean((actuals - preds) ** 2))), 2)
     mae  = round(float(np.mean(np.abs(actuals - preds))), 2)
-    mape = round(float(np.mean(np.abs((actuals - preds) / actuals)) * 100), 2)
+    mape = round(float(np.mean(np.abs((actuals - preds) / np.where(actuals == 0, 1e-9, actuals))) * 100), 2)
 
     correct_dir = sum(
         1 for i in range(1, len(results))
@@ -58,7 +46,7 @@ def run_backtest(ticker: str):
     directional_accuracy = round(correct_dir / (len(results) - 1) * 100, 1) if len(results) > 1 else 0
 
     within_2pct = round(
-        sum(1 for r in results if abs(r["actual"] - r["predicted"]) / r["actual"] < 0.02)
+        sum(1 for r in results if r["actual"] > 0 and abs(r["actual"] - r["predicted"]) / r["actual"] < 0.02)
         / len(results) * 100, 1
     )
 

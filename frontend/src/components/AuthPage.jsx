@@ -84,6 +84,9 @@ export default function AuthPage({ onAuth }) {
                 placeholder="••••••••"
                 className="w-full bg-[#13131a] border border-[#1e1e2e] rounded-xl px-4 py-3 text-white text-sm placeholder-gray-600 focus:outline-none focus:border-emerald-400/50 transition-colors"
               />
+              {mode === 'signup' && password.length > 0 && password.length < 6 && (
+                <p className="text-amber-400/80 text-xs mt-2">Password must be at least 6 characters</p>
+              )}
             </div>
 
             {error && (

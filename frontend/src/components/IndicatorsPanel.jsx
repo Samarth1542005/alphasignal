@@ -54,10 +54,10 @@ export default function IndicatorsPanel({ indicators }) {
     {
       label: 'Signal Line',
       value: indicators.signal_line?.toFixed(2),
-      description: `Histogram: ${indicators.histogram?.toFixed(2)} — ${indicators.histogram > 0 ? 'MACD above signal, bullish bias' : 'MACD below signal, bearish bias'}`,
+      description: `Histogram: ${indicators.histogram?.toFixed(2)} — ${(indicators.histogram ?? 0) > 0 ? 'MACD above signal, bullish bias' : 'MACD below signal, bearish bias'}`,
       valueColor: 'text-blue-400',
-      tag: indicators.histogram > 0 ? 'Positive' : 'Negative',
-      tagColor: indicators.histogram > 0 ? 'bg-emerald-400/10 text-emerald-400 border-emerald-400/20' : 'bg-red-400/10 text-red-400 border-red-400/20',
+      tag: (indicators.histogram ?? 0) > 0 ? 'Positive' : 'Negative',
+      tagColor: (indicators.histogram ?? 0) > 0 ? 'bg-emerald-400/10 text-emerald-400 border-emerald-400/20' : 'bg-red-400/10 text-red-400 border-red-400/20',
       info: '9-day EMA of MACD line used to generate buy/sell signals'
     },
     {

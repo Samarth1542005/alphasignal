@@ -71,9 +71,9 @@ export default function Dashboard({ ticker }) {
         </div>
       </div>
       <IndicatorsPanel indicators={summary.indicators} />
-      <PredictionPanel ticker={ticker} />
+      <PredictionPanel ticker={ticker} currency={summary.info.currency} />
       <SentimentPanel ticker={ticker} />
-      <BacktestPanel ticker={ticker} />
+      <BacktestPanel ticker={ticker} currency={summary.info.currency} />
     </div>
   )
 }

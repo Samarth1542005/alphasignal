@@ -8,7 +8,7 @@ export default function LandingPage({ onGetStarted }) {
         tagColor: "bg-emerald-400/10 text-emerald-400 border-emerald-400/20",
         title: "LSTM Price Prediction",
         desc: "A two-layer Long Short-Term Memory neural network trained on 2 years of historical OHLCV data. Predicts the next 7 trading days with on-demand training and intelligent caching — works for any of the 1600+ NSE listed stocks.",
-        points: ["60-day sequence window", "On-demand training per ticker", "Cached for instant re-access"],
+        points: ["120-day sequence window", "On-demand training per ticker", "Cached for instant re-access"],
       },
       {
         accent: "text-blue-400",

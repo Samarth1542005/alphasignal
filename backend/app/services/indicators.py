@@ -1,18 +1,7 @@
 import pandas as pd
 import numpy as np
-import yfinance as yf
 import math
-import concurrent.futures
-
-
-def _fetch_history_with_timeout(ticker: str, period: str, timeout: int = 20):
-    """Fetch stock history with a hard timeout to avoid hanging requests."""
-    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-        future = executor.submit(lambda: yf.Ticker(ticker).history(period=period))
-        try:
-            return future.result(timeout=timeout)
-        except concurrent.futures.TimeoutError:
-            return None
+from app.services.yf_client import fetch_history
 
 def clean_nan(value):
     """Replace NaN/Inf with None so JSON doesn't crash"""
@@ -38,7 +27,7 @@ def calculate_rsi(closes: pd.Series, period: int = 14) -> pd.Series:
     loss = -delta.where(delta < 0, 0)
     avg_gain = gain.ewm(com=period - 1, min_periods=period).mean()
     avg_loss = loss.ewm(com=period - 1, min_periods=period).mean()
-    rs = avg_gain / avg_loss
+    rs = avg_gain / (avg_loss + 1e-9)
     rsi = 100 - (100 / (1 + rs))
     return rsi.round(2)
 
@@ -93,7 +82,7 @@ def get_all_indicators(ticker: str, period: str = "1y"):
     ALL indicators in one go.
     """
     try:
-        df = _fetch_history_with_timeout(ticker, period, timeout=20)
+        df = fetch_history(ticker, period=period)
 
         if df is None or df.empty:
             return None
