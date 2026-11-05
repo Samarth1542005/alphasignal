@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
 import { getStockHistory } from '../api/stockApi'
+import { Activity, Clock3 } from 'lucide-react'
 
 const PERIODS = [
   { label: '1D', value: '1d' },
@@ -28,7 +29,7 @@ export default function PriceChart({ ticker, currency }) {
       try {
         const data = await getStockHistory(ticker, selectedPeriod)
         setHistory(data)
-      } catch (err) {
+      } catch {
         setError('Failed to load price history.')
       } finally {
         setLoading(false)
@@ -76,11 +77,12 @@ export default function PriceChart({ ticker, currency }) {
   }
 
   return (
-    <div className="bg-white/[0.03] border border-white/8 rounded-2xl p-6 h-full">
-      <div className="flex items-start justify-between mb-6">
+    <div className="panel-shell p-5 md:p-6 h-full">
+      <div className="flex items-start justify-between mb-6 gap-4">
         <div>
-          <h2 className="text-base font-semibold text-white">Price History</h2>
-          <p className="text-white/30 text-xs mt-0.5">{getIntervalLabel()}</p>
+          <p className="eyebrow flex items-center gap-2 mb-2"><Activity size={13} /> Market pulse</p>
+          <h2 className="panel-title">Price history</h2>
+          <p className="panel-subtitle flex items-center gap-1"><Clock3 size={11} /> {getIntervalLabel()}</p>
           {data.length > 1 && (
             <div className="flex items-center gap-2 mt-2">
               <span className={`text-lg font-bold ${isPositive ? 'text-emerald-400' : 'text-red-400'}`}>
@@ -92,14 +94,14 @@ export default function PriceChart({ ticker, currency }) {
             </div>
           )}
         </div>
-        <div className="flex gap-1 bg-white/5 border border-white/8 rounded-lg p-1">
+        <div className="flex gap-1 bg-black/20 border border-white/10 rounded-lg p-1 flex-wrap justify-end">
           {PERIODS.map(p => (
             <button
               key={p.value}
               onClick={() => setSelectedPeriod(p.value)}
               className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all duration-200 ${
                 selectedPeriod === p.value
-                  ? 'bg-emerald-400 text-black'
+                  ? 'bg-[#79f2ca] text-[#06120e] shadow-[0_0_18px_rgba(121,242,202,.2)]'
                   : 'text-white/40 hover:text-white/70'
               }`}
             >

@@ -1,0 +1,85 @@
+.app-shell {
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 70% -10%, rgba(35, 202, 166, .11), transparent 28rem),
+    #050706;
+}
+.topbar { border-bottom: 1px solid rgba(255,255,255,.09); background: rgba(5,7,6,.82); backdrop-filter: blur(18px); }
+.brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid rgba(121,242,202,.55); color: #79f2ca; border-radius: 9px; box-shadow: inset 0 0 18px rgba(121,242,202,.1); }
+.eyebrow { color: #79f2ca; font: 500 10px 'DM Mono', monospace; letter-spacing: .16em; text-transform: uppercase; }
+.surface { border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.035); border-radius: 18px; }
+.surface-hover { transition: border-color .25s, background .25s, transform .25s; }
+.surface-hover:hover { border-color: rgba(121,242,202,.35); background: rgba(121,242,202,.045); transform: translateY(-2px); }
+.panel-shell { border: 1px solid rgba(255,255,255,.11); background: linear-gradient(145deg, rgba(255,255,255,.055), rgba(255,255,255,.018)); border-radius: 20px; box-shadow: 0 20px 70px rgba(0,0,0,.18); }
+.panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+.panel-title { color: #f5f7f6; font-size: .95rem; font-weight: 800; letter-spacing: -.025em; }
+.panel-subtitle { color: rgba(255,255,255,.34); font-size: .68rem; margin-top: .3rem; line-height: 1.5; }
+.metric-tile { border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.035); border-radius: 13px; transition: border-color .2s, background .2s, transform .2s; }
+.metric-tile:hover { border-color: rgba(121,242,202,.3); background: rgba(121,242,202,.04); transform: translateY(-2px); }
+.status-pill { display: inline-flex; align-items: center; gap: .4rem; border: 1px solid rgba(255,255,255,.12); border-radius: 999px; padding: .35rem .65rem; font: 500 .6rem 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .08em; }
+.data-table thead { background: rgba(255,255,255,.035); }
+.data-table tbody tr { border-top: 1px solid rgba(255,255,255,.07); transition: background .2s; }
+.data-table tbody tr:hover { background: rgba(121,242,202,.035); }
+.grid-lines {
+  background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+.search-shell { border: 1px solid rgba(255,255,255,.13); background: rgba(255,255,255,.045); border-radius: 14px; transition: border-color .2s, box-shadow .2s; }
+.search-shell:focus-within { border-color: rgba(121,242,202,.65); box-shadow: 0 0 0 4px rgba(121,242,202,.08); }
+.teal-button { background: #79f2ca; color: #06120e; transition: transform .2s, box-shadow .2s, background .2s; }
+.teal-button:hover { background: #a4ffdf; transform: translateY(-1px); box-shadow: 0 12px 30px rgba(121,242,202,.18); }
+.dashboard-main { max-width: 1440px; margin: auto; padding: 48px clamp(20px, 5vw, 72px) 96px; }
+
+/* AlphaSignal editorial data interface */
+.topbar { border-radius: 0; }
+.brand-mark { border-radius: 2px; box-shadow: none; }
+.surface, .panel-shell, .metric-tile, .search-shell { border-radius: 0; box-shadow: none; }
+.panel-shell { background: rgba(255,255,255,.018); }
+.metric-tile { background: transparent; }
+.metric-tile:hover, .surface-hover:hover { transform: none; background: rgba(121,242,202,.035); }
+.search-shell { background: #080a09; }
+.teal-button { border-radius: 999px; box-shadow: none; }
+.teal-button:hover { box-shadow: none; transform: none; }
+.dashboard-main { max-width: none; padding-top: 5.5vw; }
+.dashboard-main > div:first-child h1 { font-size: clamp(3rem, 6vw, 7rem); line-height: .9; font-weight: 700; }
+.dashboard-main > div:first-child { padding-bottom: 2.25rem; border-bottom: 1px solid rgba(255,255,255,.1); margin-bottom: 2.25rem !important; }
+.panel-title { font-size: 1rem; letter-spacing: -.04em; }
+.data-table thead { background: transparent; border-bottom: 1px solid rgba(255,255,255,.16); }
+.data-table tbody tr:hover { background: rgba(255,255,255,.025); }
+@media (min-width: 768px) { .dashboard-main { padding-left: 3.5vw; padding-right: 3.5vw; } }
+
+/* Apply the same editorial system through every AlphaSignal surface. */
+.terminal-root, .terminal-landing, .terminal-auth { background-color: #050505 !important; }
+.terminal-root .rounded-xl, .terminal-root .rounded-lg, .terminal-root .rounded-md,
+.terminal-auth .rounded-xl, .terminal-auth .rounded-lg, .terminal-auth .rounded-md,
+.terminal-landing .rounded-xl, .terminal-landing .rounded-lg, .terminal-landing .rounded-md { border-radius: 0 !important; }
+.terminal-root .rounded-full, .terminal-auth .rounded-full, .terminal-landing .rounded-full { border-radius: 999px !important; }
+.terminal-root .panel-shell, .terminal-root .surface { position: relative; border-color: rgba(255,255,255,.14); }
+.terminal-root .panel-shell::before, .terminal-root .surface::before { content: ''; position: absolute; inset: 0; pointer-events: none; border-top: 1px solid rgba(255,255,255,.05); }
+.terminal-dashboard { gap: 24px !important; }
+.terminal-dashboard > * { border-radius: 0 !important; }
+.terminal-dashboard .panel-shell { padding: clamp(1.15rem, 2vw, 1.65rem) !important; }
+.terminal-dashboard .surface { padding: clamp(1.15rem, 2vw, 1.65rem) !important; }
+.terminal-root .metric-tile { border-color: rgba(255,255,255,.12); }
+.terminal-root .metric-tile > p:first-child { font-family: 'DM Mono', monospace; font-size: .62rem; letter-spacing: .1em; text-transform: uppercase; }
+.terminal-root .status-pill { border-radius: 999px !important; background: transparent; }
+.terminal-root .data-table th { font-family: 'DM Mono', monospace; font-size: .62rem; letter-spacing: .09em; text-transform: uppercase; font-weight: 500; }
+.terminal-root .data-table td { border-color: rgba(255,255,255,.075); }
+.terminal-root .recharts-cartesian-grid line { stroke: rgba(255,255,255,.08); }
+.terminal-root .search-shell { min-height: 58px; border-color: rgba(255,255,255,.18); }
+.terminal-root .search-shell input { letter-spacing: .01em; }
+.terminal-root .teal-button { min-height: 52px; font-family: 'DM Mono', monospace; font-size: .7rem; letter-spacing: .07em; text-transform: uppercase; }
+.terminal-root .text-emerald-400 { color: #79f2ca !important; }
+.terminal-root .bg-emerald-400, .terminal-root .bg-\[\#79f2ca\] { background-color: #79f2ca !important; }
+.terminal-root .border-emerald-400\/20 { border-color: rgba(121,242,202,.26) !important; }
+.terminal-auth .search-shell { min-height: 52px; border-color: rgba(255,255,255,.16); }
+.terminal-auth h1 { letter-spacing: -.075em; line-height: .9; }
+.terminal-auth .teal-button { border-radius: 999px !important; font-family: 'DM Mono', monospace; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; }
+.terminal-landing .topbar { height: 76px; border-bottom-color: rgba(255,255,255,.13); }
+.terminal-landing .teal-button { border-radius: 999px !important; font-family: 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .08em; font-size: .68rem; }
+.terminal-landing .grid-lines { background-size: 82px 82px; }
+.terminal-landing .rounded-lg { border-radius: 999px !important; }
+@media (max-width: 640px) { .terminal-dashboard { gap: 16px !important; }.terminal-root .panel-shell, .terminal-root .surface { padding: 1rem !important; } }
+@media (max-width: 640px) {
+  .dashboard-main { padding-top: 28px; }
+}

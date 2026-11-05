@@ -20,7 +20,7 @@ import urllib.parse
 import json
 import xml.etree.ElementTree as ET
 from functools import lru_cache
-from typing import List
+from typing import List, Tuple
 
 import numpy as np
 
@@ -43,14 +43,45 @@ def _get_finbert():
 
 LABEL_MAP = {"positive": 1.0, "negative": -1.0, "neutral": 0.0}
 
+_POSITIVE_TERMS = {
+    "beat", "beats", "bullish", "growth", "gains", "gain",
+    "profit", "profits", "surge", "surges", "strong", "upgrade", "upgraded",
+    "positive", "record", "outperform", "outperforms", "rally", "rallies",
+}
+_NEGATIVE_TERMS = {
+    "bearish", "fall", "falls", "loss", "losses", "decline", "declines",
+    "drop", "drops", "weak", "downgrade", "downgraded", "negative", "miss",
+    "misses", "underperform", "crash", "cuts", "cut", "warning",
+}
+
 
 # ── Score a single headline → (weighted_score, label, confidence) ───────────────
-def _score_one(text: str):
+def _score_one(text: str) -> Tuple[float, str, float]:
     pipe     = _get_finbert()
-    result   = pipe(text[:512])[0]          # list of {label, score}
-    weighted = sum(LABEL_MAP[r["label"]] * r["score"] for r in result)
-    top      = max(result, key=lambda r: r["score"])
+    raw_result = pipe(text[:512])
+    result = raw_result[0] if raw_result and isinstance(raw_result[0], list) else raw_result
+    normalized = [
+        {"label": str(item["label"]).lower(), "score": float(item["score"])}
+        for item in result
+        if str(item.get("label", "")).lower() in LABEL_MAP
+    ]
+    if not normalized:
+        raise ValueError("FinBERT returned no recognized sentiment labels")
+    weighted = sum(LABEL_MAP[r["label"]] * r["score"] for r in normalized)
+    top      = max(normalized, key=lambda r: r["score"])
     return weighted, top["label"], round(top["score"], 4)
+
+
+def _fallback_score(text: str) -> Tuple[float, str, float]:
+    """Keep sentiment usable when the optional FinBERT model is unavailable."""
+    words = set(text.lower().replace("—", " ").replace("-", " ").split())
+    positive = len(words & _POSITIVE_TERMS)
+    negative = len(words & _NEGATIVE_TERMS)
+    if positive == negative:
+        return 0.0, "neutral", 0.5
+    label = "positive" if positive > negative else "negative"
+    confidence = min(0.55 + abs(positive - negative) * 0.08, 0.9)
+    return LABEL_MAP[label] * confidence, label, round(confidence, 4)
 
 
 # ── Fetchers ────────────────────────────────────────────────────────────────────
@@ -193,7 +224,19 @@ def get_sentiment_score(ticker: str, company_name: str = "") -> dict:
                 "score":        confidence,   # shown as "XX% Conf." in the UI
             })
         except Exception as e:
-            logger.warning("Scoring failed: %s", e)
+            logger.warning("FinBERT scoring failed for headline; using fallback: %s", e)
+            try:
+                _, label, confidence = _fallback_score(a["title"])
+                scored.append({
+                    "title": a["title"],
+                    "url": a["url"],
+                    "source": a["source"],
+                    "published_at": a["published_at"],
+                    "sentiment": label,
+                    "score": confidence,
+                })
+            except Exception:
+                logger.exception("Fallback sentiment scoring failed")
 
     if not scored:
         return _neutral_response(ticker, "Sentiment scoring failed.")

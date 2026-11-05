@@ -1,3 +1,5 @@
+import { BarChart3, CircleHelp } from 'lucide-react'
+
 export default function IndicatorsPanel({ indicators }) {
   if (!indicators) return null
 
@@ -18,7 +20,7 @@ export default function IndicatorsPanel({ indicators }) {
     return { text: `Price is below ${label} — Short term trend is bearish.`, color: 'text-red-400', tag: 'Below', tagColor: 'bg-red-400/10 text-red-400 border-red-400/20' }
   }
 
-  const bbInterpretation = (close, upper, lower, middle) => {
+  const bbInterpretation = (close, upper, lower) => {
     const range = upper - lower
     const position = range > 0 ? (close - lower) / range : 0.5
     if (position < 0.2) return { text: 'Near lower band — Price at support level. Possible reversal upward.', color: 'text-emerald-400', tag: 'Near Support', tagColor: 'bg-emerald-400/10 text-emerald-400 border-emerald-400/20' }
@@ -90,17 +92,19 @@ export default function IndicatorsPanel({ indicators }) {
   ]
 
   return (
-    <div className="bg-white/[0.03] border border-white/8 rounded-2xl p-6">
-      <div className="mb-6">
-        <h2 className="text-base font-semibold text-white">Technical Indicators</h2>
-        <p className="text-white/30 text-xs mt-0.5">Detailed analysis of each indicator used in the AI decision</p>
+    <div className="panel-shell p-5 md:p-6">
+      <div className="panel-heading">
+        <div><p className="eyebrow mb-2 flex items-center gap-2"><BarChart3 size={13} /> Signal matrix</p>
+        <h2 className="panel-title">Technical indicators</h2>
+        <p className="panel-subtitle">The six signals currently shaping the AI decision.</p></div>
+        <span className="status-pill text-white/35"><CircleHelp size={12} /> Live model inputs</span>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
         {cards.map((item, i) => (
-          <div key={i} className="bg-white/[0.02] border border-white/5 rounded-xl p-5 hover:border-white/10 transition-all duration-200">
+          <div key={i} className="metric-tile p-5">
             <div className="flex items-start justify-between mb-3">
               <div>
-                <p className="text-white/30 text-xs uppercase tracking-wider mb-1">{item.label}</p>
+                <p className="eyebrow mb-1">{item.label}</p>
                 <p className={`text-2xl font-bold ${item.valueColor}`}>{item.value}</p>
               </div>
               <span className={`text-xs px-2 py-0.5 rounded border ${item.tagColor}`}>{item.tag}</span>

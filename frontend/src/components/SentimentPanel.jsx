@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { getSentiment } from "../api/stockApi";
+import { ExternalLink, Newspaper, Radio } from "lucide-react";
 
 const SentimentBadge = ({ sentiment }) => {
   const config = {
@@ -47,16 +48,16 @@ const SentimentPanel = ({ ticker }) => {
   };
 
   return (
-    <div className="bg-[#0d0d14] border border-[#1e1e2e] rounded-2xl p-6">
+    <div className="panel-shell p-5 md:p-6">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="panel-heading">
         <div>
-          <h2 className="text-white font-semibold text-lg">News Sentiment</h2>
-          <p className="text-gray-500 text-sm mt-0.5">Powered by FinBERT AI</p>
+          <p className="eyebrow flex items-center gap-2 mb-2"><Newspaper size={13} /> Market narrative</p>
+          <h2 className="panel-title">News sentiment</h2>
+          <p className="panel-subtitle">Powered by FinBERT AI · recent headlines scored for tone.</p>
         </div>
-        <span className="text-xs text-blue-400 bg-blue-400/10 border border-blue-400/20 px-3 py-1 rounded-full flex items-center gap-1.5">
-          <span className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-pulse" />
-          Live News
+        <span className="status-pill text-blue-300 border-blue-300/20"><Radio size={12} className="animate-pulse" />
+          Live news
         </span>
       </div>
 
@@ -85,10 +86,10 @@ const SentimentPanel = ({ ticker }) => {
           ) : (
             <div>
               {/* Summary Card */}
-              <div className="bg-[#13131a] border border-[#1e1e2e] rounded-xl p-5 mb-6">
+              <div className="metric-tile p-5 mb-6">
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <p className="text-gray-500 text-xs uppercase tracking-wider mb-1">Overall Sentiment</p>
+                    <p className="eyebrow mb-1">Overall sentiment</p>
                     <p className={`text-2xl font-bold ${overallConfig[data.overall_sentiment]?.color}`}>
                       {overallConfig[data.overall_sentiment]?.label}
                     </p>
@@ -128,7 +129,7 @@ const SentimentPanel = ({ ticker }) => {
                     href={h.url || undefined}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="bg-[#13131a] border border-[#1e1e2e] rounded-xl p-4 hover:border-white/10 transition-all duration-200 block"
+                    className="metric-tile p-4 block"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <p className="text-gray-300 text-sm leading-relaxed flex-1 font-medium">{h.title}</p>
@@ -144,8 +145,9 @@ const SentimentPanel = ({ ticker }) => {
                         })}
                       </span>
                       <span className="text-gray-800 text-xs">•</span>
-                      <span className="text-gray-500 text-xs bg-white/5 px-1.5 py-0.5 rounded">
+                      <span className="text-white/45 text-xs bg-white/5 px-1.5 py-0.5 rounded flex items-center gap-1">
                         {(h.score * 100).toFixed(0)}% Conf.
+                        <ExternalLink size={10} />
                       </span>
                     </div>
                   </a>

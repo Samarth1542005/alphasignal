@@ -10,6 +10,7 @@ import {
   Legend,
 } from "recharts";
 import { getBacktest } from "../api/stockApi";
+import { Crosshair, Gauge } from "lucide-react";
 
 const CustomTooltip = ({ active, payload, label, currency }) => {
   if (active && payload && payload.length) {
@@ -74,14 +75,15 @@ const BacktestPanel = ({ ticker, currency = "USD" }) => {
   const verdict = data ? verdictConfig[data.verdict] : null;
 
   return (
-    <div className="bg-[#0d0d14] border border-[#1e1e2e] rounded-2xl p-6">
-      <div className="flex items-center justify-between mb-6">
+    <div className="panel-shell p-5 md:p-6">
+      <div className="panel-heading">
         <div>
-          <h2 className="text-white font-semibold text-lg">Model Backtest</h2>
-          <p className="text-gray-500 text-sm mt-0.5">Predicted vs actual — last 90 days</p>
+          <p className="eyebrow flex items-center gap-2 mb-2"><Crosshair size={13} /> Model validation</p>
+          <h2 className="panel-title">Model backtest</h2>
+          <p className="panel-subtitle">Predicted vs actual · last 90 days.</p>
         </div>
         {data && verdict && (
-          <span className={`text-xs px-3 py-1 rounded-full border ${verdict.color} ${verdict.bg} ${verdict.border}`}>
+          <span className={`status-pill ${verdict.color} ${verdict.bg} ${verdict.border}`}><Gauge size={12} />
             {verdict.label}
           </span>
         )}
@@ -110,8 +112,8 @@ const BacktestPanel = ({ ticker, currency = "USD" }) => {
               { label: "Within 2%", value: `${data.within_2pct}%`, desc: "Predictions within 2% of actual", color: "text-purple-400" },
               { label: "Directional", value: `${data.directional_accuracy}%`, desc: "Up/down accuracy", color: "text-emerald-400" },
             ].map((m, i) => (
-              <div key={i} className="bg-[#13131a] border border-[#1e1e2e] rounded-xl p-4">
-                <p className="text-gray-500 text-xs uppercase tracking-wider mb-1">{m.label}</p>
+              <div key={i} className="metric-tile p-4">
+                <p className="eyebrow mb-1">{m.label}</p>
                 <p className={`text-2xl font-bold ${m.color}`}>{m.value}</p>
                 <p className="text-gray-600 text-xs mt-1">{m.desc}</p>
               </div>

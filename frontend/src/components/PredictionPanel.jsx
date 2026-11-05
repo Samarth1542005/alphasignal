@@ -9,6 +9,7 @@ import {
   Tooltip,
 } from "recharts";
 import { getPrediction } from "../api/stockApi";
+import { BrainCircuit, Sparkles } from "lucide-react";
 
 const CustomTooltip = ({ active, payload, label, currency }) => {
   if (active && payload && payload.length) {
@@ -38,7 +39,7 @@ const PredictionPanel = ({ ticker, currency = "USD" }) => {
       try {
         const data = await getPrediction(ticker);
         setPredictions(data.predictions);
-      } catch (err) {
+      } catch {
         setError("Failed to load predictions. Please try again.");
       } finally {
         setLoading(false);
@@ -65,14 +66,14 @@ const PredictionPanel = ({ ticker, currency = "USD" }) => {
     : 0;
 
   return (
-    <div className="bg-[#0d0d14] border border-[#1e1e2e] rounded-2xl p-6">
-      <div className="flex items-center justify-between mb-6">
+    <div className="panel-shell p-5 md:p-6">
+      <div className="panel-heading">
         <div>
-          <h2 className="text-white font-semibold text-lg">7-Day Price Prediction</h2>
-          <p className="text-gray-500 text-sm mt-0.5">LSTM model forecast. (Note: Auxiliary features are frozen during the 7-day rollout)</p>
+          <p className="eyebrow flex items-center gap-2 mb-2"><BrainCircuit size={13} /> Forward view</p>
+          <h2 className="panel-title">7-day price prediction</h2>
+          <p className="panel-subtitle">LSTM model forecast. Auxiliary features are frozen during rollout.</p>
         </div>
-        <span className="text-xs text-emerald-400 bg-emerald-400/10 border border-emerald-400/20 px-3 py-1 rounded-full">
-          AI Powered
+        <span className="status-pill text-[#79f2ca] border-[#79f2ca]/20"><Sparkles size={12} /> AI powered
         </span>
       </div>
 
@@ -130,13 +131,13 @@ const PredictionPanel = ({ ticker, currency = "USD" }) => {
             </ResponsiveContainer>
           </div>
 
-          <div className="border border-[#1e1e2e] rounded-xl overflow-hidden">
-            <table className="w-full text-sm">
+          <div className="border border-white/10 rounded-xl overflow-hidden">
+            <table className="data-table w-full text-sm">
               <thead>
-                <tr className="border-b border-[#1e1e2e]">
-                  <th className="text-left text-gray-500 font-medium px-4 py-3">Date</th>
-                  <th className="text-right text-gray-500 font-medium px-4 py-3">Predicted Price</th>
-                  <th className="text-right text-gray-500 font-medium px-4 py-3">Change</th>
+                <tr>
+                  <th className="text-left text-white/35 font-medium px-4 py-3 text-[10px] uppercase tracking-wider">Date</th>
+                  <th className="text-right text-white/35 font-medium px-4 py-3 text-[10px] uppercase tracking-wider">Predicted price</th>
+                  <th className="text-right text-white/35 font-medium px-4 py-3 text-[10px] uppercase tracking-wider">Change</th>
                 </tr>
               </thead>
               <tbody>
@@ -148,7 +149,7 @@ const PredictionPanel = ({ ticker, currency = "USD" }) => {
                   return (
                     <tr
                       key={p.date}
-                      className="border-b border-[#1e1e2e] last:border-0 hover:bg-[#13131a] transition-colors"
+                      className="last:border-0"
                     >
                       <td className="px-4 py-3 text-gray-300">
                         {new Date(p.date + "T00:00:00").toLocaleDateString("en-IN", {
