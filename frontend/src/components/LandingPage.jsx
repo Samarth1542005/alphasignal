@@ -1,59 +1,377 @@
-import { createElement } from 'react'
-import { motion } from 'framer-motion'
-import { ArrowDownRight, ArrowRight, BrainCircuit, LineChart, ShieldCheck, Sparkles } from 'lucide-react'
-const MotionDiv = motion.div
+import { useState } from 'react'
+import {
+  ArrowRight,
+  BarChart3,
+  BrainCircuit,
+  ChevronRight,
+  Globe2,
+  LineChart,
+  Newspaper,
+  Plus,
+  ShieldCheck,
+  Sparkles,
+  Target,
+} from 'lucide-react'
 
-const signals = [
-  { icon: LineChart, label: 'Price intelligence', copy: '7-day LSTM forecasts built from years of market history.' },
-  { icon: BrainCircuit, label: 'Decision engine', copy: 'Technical signals translated into one clear action.' },
-  { icon: ShieldCheck, label: 'Risk context', copy: 'Understand the downside before you make a move.' },
+const features = [
+  {
+    icon: Target,
+    title: 'A clear recommendation',
+    copy: 'RSI, MACD, moving averages, and Bollinger Bands are weighed into BUY, SELL, or HOLD, with a confidence score and the reasons written out.',
+  },
+  {
+    icon: Globe2,
+    title: 'NSE and NYSE coverage',
+    copy: 'Search TCS.NS, RELIANCE.NS, AAPL, or NVDA the same way. One workspace for the symbols you already follow.',
+  },
+  {
+    icon: BrainCircuit,
+    title: 'A 7-day price forecast',
+    copy: 'A two-layer LSTM trains on three years of daily prices for the ticker you search, then projects the next seven sessions.',
+  },
+  {
+    icon: BarChart3,
+    title: 'A stock screener you can read',
+    copy: 'News is scored with FinBERT. Volatility is labeled low, medium, or high. A backtest shows how earlier calls lined up with later prices.',
+  },
 ]
 
-export default function LandingPage({ onGetStarted }) {
+const steps = [
+  { n: '01', title: 'Search a stock', copy: 'Type any NSE or NYSE symbol. The workspace does not ask you to configure a model.' },
+  { n: '02', title: 'The models run', copy: 'Price history feeds the forecast. Headlines feed sentiment. Technicals feed the recommendation.' },
+  { n: '03', title: 'Read the result', copy: 'One decision, a seven-day path, sentiment, and the indicators used to get there.' },
+  { n: '04', title: 'Check past calls', copy: 'A backtest compares earlier recommendations with what the price actually did on that name.' },
+]
+
+const faqs = [
+  {
+    q: 'What is AlphaSignal?',
+    a: 'A research workspace for listed stocks. Search a ticker and you get a BUY, SELL, or HOLD call, a 7-day price forecast, news sentiment, technical indicators, and a backtest of earlier calls.',
+  },
+  {
+    q: 'Is this financial advice?',
+    a: 'No. AlphaSignal is a research tool. It is not a broker, it does not place trades, and nothing on the page is a recommendation to buy or sell a security.',
+  },
+  {
+    q: 'Which markets can I search?',
+    a: 'NSE and NYSE symbols. Indian names use the .NS suffix, such as TCS.NS or RELIANCE.NS. US names such as AAPL, NVDA, and TSLA work as written.',
+  },
+  {
+    q: 'How does the 7-day forecast work?',
+    a: 'A two-layer LSTM trains on about three years of daily prices for the ticker you searched, then projects the next seven sessions. The first run can take a few minutes while the model trains.',
+  },
+  {
+    q: 'Where does the news sentiment come from?',
+    a: 'Recent headlines for the ticker are scored with FinBERT, a language model trained on financial text, so coverage is labeled positive, negative, or neutral.',
+  },
+]
+
+const plans = [
+  {
+    name: 'Free',
+    price: '$0',
+    cadence: 'to start',
+    blurb: 'Search a ticker and read the research card.',
+    items: ['BUY, SELL, or HOLD with reasons', 'Technical indicators', 'News sentiment', 'One research workspace'],
+    cta: 'Start free',
+    featured: false,
+  },
+  {
+    name: 'Research',
+    price: '$0',
+    cadence: 'included',
+    blurb: 'The full workspace, open while AlphaSignal is in beta.',
+    items: ['7-day LSTM forecast', 'FinBERT headline scoring', 'Backtest of past calls', 'NSE and NYSE symbols', 'Risk labeled in plain language'],
+    cta: 'Open workspace',
+    featured: true,
+    badge: 'Included',
+  },
+  {
+    name: 'Desk',
+    price: 'Custom',
+    cadence: 'for a team',
+    blurb: 'The same read, walked through for a shared watchlist.',
+    items: ['Everything in Research', 'A walkthrough of the models', 'Help choosing the first tickers'],
+    cta: 'Request a walkthrough',
+    featured: false,
+  },
+]
+
+const marks = [
+  { name: 'Signals', mark: 'S' },
+  { name: 'Forecast', mark: 'F' },
+  { name: 'Sentiment', mark: 'N' },
+  { name: 'Backtest', mark: 'B' },
+  { name: 'Coverage', mark: 'C' },
+  { name: 'Risk', mark: 'R' },
+]
+
+const heat = [
+  [0.35, 0.72, 0.88, 0.5, 0.94, 0.66, 0.42, 0.8],
+  [0.58, 0.9, 0.44, 0.76, 0.62, 0.95, 0.38, 0.7],
+  [0.82, 0.48, 0.91, 0.33, 0.77, 0.55, 0.86, 0.6],
+  [0.46, 0.84, 0.63, 0.92, 0.4, 0.73, 0.57, 0.88],
+]
+
+function EnergyOrb() {
   return (
-    <main className="noise terminal-landing min-h-screen bg-[#050706] text-white overflow-hidden">
-      <nav className="topbar relative z-10 flex items-center justify-between px-6 md:px-12 py-5">
-        <div className="flex items-center gap-3">
-          <div className="brand-mark"><Sparkles size={16} /></div>
-          <span className="text-lg font-extrabold tracking-tight">Alpha<span className="text-[#79f2ca]">Signal</span></span>
+    <div className="orb" aria-hidden="true">
+      <div className="orb-stars" />
+      <div className="orb-haze" />
+      <svg viewBox="0 0 520 520" className="orb-svg">
+        <defs>
+          <radialGradient id="orbCore" cx="50%" cy="46%" r="52%">
+            <stop offset="0%" stopColor="#fff7ff" />
+            <stop offset="18%" stopColor="#f3e8ff" />
+            <stop offset="42%" stopColor="#c084fc" />
+            <stop offset="68%" stopColor="#6d28d9" />
+            <stop offset="100%" stopColor="#1a0533" />
+          </radialGradient>
+          <linearGradient id="ribbonA" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="35%" stopColor="#e9d5ff" />
+            <stop offset="100%" stopColor="#7c3aed" />
+          </linearGradient>
+          <linearGradient id="ribbonB" x1="1" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#fae8ff" />
+            <stop offset="50%" stopColor="#a855f7" />
+            <stop offset="100%" stopColor="#4c1d95" />
+          </linearGradient>
+          <filter id="orbGlow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="5" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+        <circle cx="260" cy="260" r="132" fill="url(#orbCore)" />
+        <g className="orb-spin spin-a">
+          <ellipse cx="260" cy="260" rx="198" ry="72" fill="none" stroke="url(#ribbonA)" strokeWidth="14" filter="url(#orbGlow)" transform="rotate(-32 260 260)" />
+        </g>
+        <g className="orb-spin spin-b">
+          <ellipse cx="260" cy="260" rx="176" ry="58" fill="none" stroke="#f5f3ff" strokeWidth="3.5" opacity="0.85" transform="rotate(18 260 260)" />
+        </g>
+        <g className="orb-spin spin-c">
+          <ellipse cx="260" cy="260" rx="154" ry="118" fill="none" stroke="url(#ribbonB)" strokeWidth="8" opacity="0.9" transform="rotate(64 260 260)" filter="url(#orbGlow)" />
+        </g>
+        <ellipse cx="260" cy="260" rx="118" ry="168" fill="none" stroke="#ddd6fe" strokeWidth="2" opacity="0.55" transform="rotate(-72 260 260)" />
+        <circle cx="214" cy="214" r="46" fill="#ffffff" opacity="0.18" />
+      </svg>
+    </div>
+  )
+}
+
+function PreviewCard() {
+  return (
+    <div className="preview-card">
+      <div className="preview-top">
+        <div>
+          <p className="text-[11px] uppercase tracking-[0.16em] text-violet-200/70">Illustrative · AAPL</p>
+          <p className="mt-1 text-sm font-semibold text-white">Recommendation trend</p>
         </div>
-        <div className="flex items-center gap-5">
-          <span className="eyebrow hidden md:block">AI market research</span>
-          <button onClick={onGetStarted} className="text-xs border border-white/15 hover:border-[#79f2ca]/60 rounded-lg px-4 py-2.5 transition-colors">Sign in</button>
+        <div className="flex items-center gap-2">
+          <span className="preview-chip">Signal BUY</span>
+          <span className="preview-chip quiet">78% confidence</span>
         </div>
-      </nav>
+      </div>
+      <div className="preview-tabs">
+        {['Overview', 'Technicals', 'Forecast', 'Sentiment', 'Backtest'].map((tab, i) => (
+          <span key={tab} className={i === 0 ? 'preview-tab active' : 'preview-tab'}>{tab}</span>
+        ))}
+      </div>
+      <div className="heat-grid" aria-hidden="true">
+        {heat.flat().map((value, i) => (
+          <span key={i} style={{ background: `rgba(52, 211, 153, ${0.18 + value * 0.72})` }} />
+        ))}
+      </div>
+      <div className="preview-foot">
+        <span>Price path</span>
+        <span>Sentiment</span>
+        <span>Risk</span>
+        <span className="text-emerald-300">Medium</span>
+      </div>
+    </div>
+  )
+}
 
-      <section className="relative grid-lines min-h-[calc(100vh-76px)] px-6 md:px-12 lg:px-20 pt-20 md:pt-28 pb-20">
-        <div className="max-w-6xl mx-auto w-full">
-          <MotionDiv initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .7 }}>
-            <p className="eyebrow flex items-center gap-3 mb-8"><span className="h-px w-8 bg-[#79f2ca]" /> The signal is in the noise</p>
-            <h1 className="max-w-5xl text-[clamp(3.5rem,10vw,9.5rem)] leading-[.88] font-extrabold tracking-[-.08em]">
-              Make your<br /><span className="text-white/35">next move</span><br />count<span className="text-[#79f2ca]">.</span>
-            </h1>
-            <div className="mt-10 md:mt-14 max-w-xl flex flex-col md:flex-row md:items-end gap-7">
-              <p className="text-white/45 leading-7 text-sm md:text-base">AlphaSignal turns complex market data into a focused research edge. Explore, understand, and act with more conviction.</p>
-              <button onClick={onGetStarted} className="teal-button shrink-0 rounded-xl px-5 py-4 font-bold text-sm flex items-center justify-center gap-3">Enter terminal <ArrowRight size={17} /></button>
-            </div>
-          </MotionDiv>
+export default function LandingPage({ onLogin, onRegister }) {
+  const [openFaq, setOpenFaq] = useState(0)
+  const start = onRegister || onLogin
 
-          <MotionDiv initial={{ opacity: 0, y: 32 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .8, delay: .25 }} className="mt-24 grid md:grid-cols-3 border-y border-white/10">
-            {signals.map(({ icon: SignalIcon, label, copy }, index) => (
-              <div key={label} className={`py-7 md:pr-8 ${index > 0 ? 'md:pl-8 border-t md:border-t-0 md:border-l border-white/10' : ''} border-white/10`}>
-                {createElement(SignalIcon, { size: 20, className: 'text-[#79f2ca] mb-7', strokeWidth: 1.5 })}
-                <p className="text-xs font-bold uppercase tracking-[.14em] mb-2">{label}</p>
-                <p className="text-sm text-white/40 leading-6 max-w-xs">{copy}</p>
-              </div>
-            ))}
-          </MotionDiv>
-
-          <div className="flex items-center justify-between mt-8 text-white/25">
-            <span className="eyebrow">Built for curious investors</span>
-            <ArrowDownRight size={20} />
+  return (
+    <div className="violet-page">
+      <div className="site-canvas">
+        <nav className="site-nav">
+          <a href="#top" className="flex items-center gap-2.5">
+            <span className="brand-mark"><Sparkles size={14} /></span>
+            <span className="font-semibold tracking-tight">AlphaSignal</span>
+          </a>
+          <div className="nav-links">
+            <a href="#top">Home</a>
+            <a href="#platform">Platform</a>
+            <a href="#screener">Screener</a>
+            <a href="#pricing">Pricing</a>
+            <a href="#contact">Contact</a>
           </div>
-        </div>
-        <div className="absolute -right-36 top-24 w-[32rem] h-[32rem] rounded-full border border-[#79f2ca]/10 shadow-[0_0_140px_rgba(121,242,202,.07)] pointer-events-none" />
-      </section>
-      <footer className="px-6 md:px-12 lg:px-20 py-8 border-t border-white/10 flex justify-between text-[10px] text-white/25 uppercase tracking-[.15em]"><span>AlphaSignal / 2026</span><span>Research, not advice</span></footer>
-    </main>
+          <div className="flex items-center gap-2">
+            <button onClick={onLogin || start} className="ghost-button nav-auth">Login</button>
+            <button onClick={start} className="purple-button nav-auth">Register</button>
+          </div>
+        </nav>
+
+        <section id="top" className="hero">
+          <div className="hero-copy">
+            <span className="pill-badge"><Sparkles size={12} /> Stock research, made readable</span>
+            <h1>Find a clearer read on any listed stock.</h1>
+            <p>
+              AlphaSignal brings a recommendation, a 7-day forecast, and headline sentiment into one workspace, so you can see the model and the reasons behind it.
+            </p>
+            <div className="hero-actions">
+              <button onClick={start} className="white-button">
+                Try the screener <ArrowRight size={16} />
+              </button>
+              <a href="#platform" className="ghost-button hero-secondary">How the models work</a>
+            </div>
+          </div>
+          <EnergyOrb />
+        </section>
+
+        <section className="trust-row">
+          <p>One read across the signal, the forecast, the news, and the risk</p>
+          <div className="trust-logos">
+            {marks.map((item) => (
+              <span key={item.name} className="trust-logo">
+                <i>{item.mark}</i>
+                {item.name}
+              </span>
+            ))}
+          </div>
+        </section>
+
+        <section id="platform" className="section">
+          <div className="section-head">
+            <span className="pill-badge">Features</span>
+            <h2>Powerful tools for a smarter read on a stock</h2>
+            <p>From a first ticker to a name you already follow, AlphaSignal lays out the decision, the forecast, the news, and the risk in one place.</p>
+          </div>
+          <div className="feature-grid">
+            {features.map(({ icon: Icon, title, copy }) => (
+              <article key={title} className="feature-card">
+                <span className="feature-icon"><Icon size={18} strokeWidth={1.75} /></span>
+                <h3>{title}</h3>
+                <p>{copy}</p>
+                <a href="#screener" className="learn-more">Learn more <ChevronRight size={14} /></a>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section id="screener" className="platform-band">
+          <div className="platform-copy">
+            <span className="pill-badge">Platform</span>
+            <h2>A research workspace for modern investors</h2>
+            <p>
+              <ShieldCheck size={16} />
+              Public prices, technicals, and headlines, scored and written in plain language. Research only — not a broker, and not financial advice.
+            </p>
+            <button onClick={start} className="white-button mt-6">
+              Open a workspace <ArrowRight size={16} />
+            </button>
+          </div>
+          <PreviewCard />
+        </section>
+
+        <section id="how" className="section">
+          <div className="section-head">
+            <span className="pill-badge">How it works</span>
+            <h2>Four steps from a ticker to a decision</h2>
+            <p>You search a symbol. AlphaSignal fetches the market data, runs the analysis, and lays the result out so you can read it.</p>
+          </div>
+          <div className="step-grid">
+            {steps.map((step) => (
+              <article key={step.n} className="step-card">
+                <span className="step-icon"><LineChart size={16} /></span>
+                <h3>{step.title}</h3>
+                <p>{step.copy}</p>
+                <span className="step-num">{step.n}</span>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section id="faq" className="section faq-section">
+          <div className="section-head">
+            <span className="pill-badge">FAQ</span>
+            <h2>Frequently asked questions</h2>
+            <p>What the models do, which markets they cover, and what this product is not.</p>
+          </div>
+          <div className="faq-list">
+            {faqs.map((item, index) => {
+              const open = openFaq === index
+              return (
+                <button
+                  key={item.q}
+                  className={`faq-item ${open ? 'open' : ''}`}
+                  onClick={() => setOpenFaq(open ? -1 : index)}
+                  aria-expanded={open}
+                >
+                  <span className="faq-q">
+                    {item.q}
+                    <Plus size={16} className="faq-plus" />
+                  </span>
+                  {open && <span className="faq-a">{item.a}</span>}
+                </button>
+              )
+            })}
+          </div>
+        </section>
+
+        <section id="pricing" className="section">
+          <div className="section-head">
+            <span className="pill-badge">Pricing</span>
+            <h2>Choose your plan</h2>
+            <p>The research workspace is free while AlphaSignal is open. No card required to search a stock.</p>
+          </div>
+          <div className="plan-grid">
+            {plans.map((plan) => (
+              <article key={plan.name} className={`plan-card ${plan.featured ? 'featured' : ''}`}>
+                {plan.badge && <span className="plan-badge">{plan.badge}</span>}
+                <p className="plan-name">{plan.name}</p>
+                <p className="plan-price">{plan.price} <span>{plan.cadence}</span></p>
+                <p className="plan-blurb">{plan.blurb}</p>
+                {plan.name === 'Desk' ? (
+                  <a href="#contact" className="ghost-button plan-cta">{plan.cta}</a>
+                ) : (
+                  <button onClick={start} className={plan.featured ? 'white-button plan-cta' : 'ghost-button plan-cta'}>{plan.cta}</button>
+                )}
+                <ul>
+                  {plan.items.map((item) => (
+                    <li key={item}><Newspaper size={13} /> {item}</li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <footer id="contact" className="site-footer">
+          <div>
+            <div className="flex items-center gap-2.5">
+              <span className="brand-mark"><Sparkles size={14} /></span>
+              <span className="font-semibold">AlphaSignal</span>
+            </div>
+            <p className="footer-trust">Trusted by investors who want the model in the open.</p>
+          </div>
+          <div className="footer-links">
+            <a href="#platform">Platform</a>
+            <a href="#screener">Screener</a>
+            <a href="#pricing">Pricing</a>
+            <a href="#faq">FAQ</a>
+          </div>
+          <p className="footer-note">AlphaSignal · 2026 · For research. Not a broker, and not financial advice.</p>
+        </footer>
+      </div>
+    </div>
   )
 }

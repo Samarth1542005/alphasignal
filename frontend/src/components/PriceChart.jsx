@@ -101,7 +101,7 @@ export default function PriceChart({ ticker, currency }) {
               onClick={() => setSelectedPeriod(p.value)}
               className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all duration-200 ${
                 selectedPeriod === p.value
-                  ? 'bg-[#79f2ca] text-[#06120e] shadow-[0_0_18px_rgba(121,242,202,.2)]'
+                  ? 'bg-violet-300 text-[#1a0533] shadow-[0_0_18px_rgba(196,181,253,.4)]'
                   : 'text-white/40 hover:text-white/70'
               }`}
             >

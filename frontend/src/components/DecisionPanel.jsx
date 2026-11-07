@@ -52,7 +52,7 @@ export default function DecisionPanel({ summary }) {
         <div className="flex flex-col gap-2">
           {reasons.map((reason, i) => (
             <div key={i} className="flex gap-3 metric-tile px-4 py-3">
-              <span className="text-[#79f2ca]/60 mono text-[10px] mt-0.5 flex-shrink-0">{String(i + 1).padStart(2, '0')}</span>
+              <span className="text-violet-300/80 mono text-[10px] mt-0.5 flex-shrink-0">{String(i + 1).padStart(2, '0')}</span>
               <p className="text-sm text-white/60 leading-relaxed">{reason}</p>
             </div>
           ))}

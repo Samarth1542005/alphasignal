@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { ArrowLeft, ArrowRight, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Sparkles, ShieldCheck } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 const MotionDiv = motion.div
 
-export default function AuthPage({ onAuth }) {
-  const [mode, setMode] = useState('login')
+export default function AuthPage({ onAuth, onBack, initialMode = 'login' }) {
+  const [mode, setMode] = useState(initialMode)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -26,33 +26,45 @@ export default function AuthPage({ onAuth }) {
   }
 
   return (
-    <main className="noise terminal-auth min-h-screen bg-[#050706] text-white grid lg:grid-cols-[1fr_1.1fr]">
-      <section className="hidden lg:flex grid-lines border-r border-white/10 p-12 flex-col justify-between">
-        <div className="flex items-center gap-3"><div className="brand-mark"><Sparkles size={16} /></div><span className="text-lg font-extrabold">Alpha<span className="text-[#79f2ca]">Signal</span></span></div>
-        <div><p className="eyebrow mb-5">Your research workspace</p><h1 className="text-6xl font-extrabold tracking-[-.07em] leading-[.9]">Clarity<br /><span className="text-white/30">compounds.</span></h1></div>
-        <p className="text-xs text-white/30 max-w-xs leading-5">A focused terminal for market context, forecasts, and decisions made with intention.</p>
+    <div className="violet-page">
+    <main className="site-canvas terminal-auth auth-stage text-white grid lg:grid-cols-[1fr_1.05fr]">
+      <section className="auth-aside hidden lg:flex p-12 flex-col justify-between">
+        <div className="flex items-center gap-2.5 relative z-10"><div className="brand-mark"><Sparkles size={14} /></div><span className="font-semibold">AlphaSignal</span></div>
+        <div className="relative z-10">
+          <span className="pill-badge"><Sparkles size={12} /> Research workspace</span>
+          <h1 className="text-4xl font-semibold tracking-tight leading-tight mt-5">Research any listed stock in one place.</h1>
+          <ul className="mt-8 space-y-3 text-sm text-zinc-300 leading-6">
+            <li>BUY, SELL, or HOLD, with the reasoning written out.</li>
+            <li>A 7-day LSTM forecast and FinBERT news sentiment.</li>
+            <li>A backtest of how earlier calls lined up with later prices.</li>
+          </ul>
+        </div>
+        <p className="relative z-10 text-xs text-zinc-400 max-w-sm leading-5 flex gap-2"><ShieldCheck size={14} className="shrink-0 mt-0.5" /> For research. AlphaSignal is not a broker and does not give financial advice.</p>
+        <div className="pointer-events-none absolute inset-0 opacity-80 scale-90" aria-hidden="true">
+          <div className="orb-haze" />
+        </div>
       </section>
       <section className="flex items-center justify-center p-6 md:p-12">
-        <MotionDiv initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
-          <button onClick={() => window.history.back()} className="text-white/35 hover:text-white flex items-center gap-2 text-xs mb-14"><ArrowLeft size={15} /> Back</button>
-          <div className="lg:hidden flex items-center gap-3 mb-12"><div className="brand-mark"><Sparkles size={16} /></div><span className="text-lg font-extrabold">Alpha<span className="text-[#79f2ca]">Signal</span></span></div>
-          <p className="eyebrow mb-4">{mode === 'login' ? 'Welcome back' : 'Get started'}</p>
-          <h1 className="text-4xl font-extrabold tracking-[-.06em] mb-3">{mode === 'login' ? 'Enter the signal.' : 'Build your edge.'}</h1>
-          <p className="text-sm text-white/40 mb-9">{mode === 'login' ? 'Sign in to continue your research.' : 'Create your free research workspace.'}</p>
+        <MotionDiv initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
+          <button onClick={onBack} className="text-zinc-400 hover:text-white flex items-center gap-2 text-sm mb-12"><ArrowLeft size={15} /> Back</button>
+          <div className="lg:hidden flex items-center gap-2.5 mb-10"><div className="brand-mark"><Sparkles size={14} /></div><span className="font-semibold">AlphaSignal</span></div>
+          <h1 className="text-3xl font-semibold tracking-tight mb-2">{mode === 'login' ? 'Sign in' : 'Create your account'}</h1>
+          <p className="text-sm text-zinc-400 mb-8">{mode === 'login' ? 'Continue to your research workspace.' : 'Create an account to use the research workspace.'}</p>
           <div className="flex gap-1 border-b border-white/10 mb-8">
-            {['login', 'signup'].map(value => <button key={value} onClick={() => { setMode(value); setError(null); setMessage(null) }} className={`pb-3 px-1 mr-5 text-xs uppercase tracking-wider ${mode === value ? 'text-[#79f2ca] border-b border-[#79f2ca]' : 'text-white/30'}`}>{value === 'login' ? 'Sign in' : 'Create account'}</button>)}
+            {['login', 'signup'].map(value => <button key={value} onClick={() => { setMode(value); setError(null); setMessage(null) }} className={`pb-3 px-1 mr-5 text-sm ${mode === value ? 'text-white border-b-2 border-violet-400' : 'text-zinc-500'}`}>{value === 'login' ? 'Sign in' : 'Create account'}</button>)}
           </div>
           <div className="space-y-5">
             <label className="block"><span className="eyebrow block mb-2">Email address</span><input type="email" value={email} onChange={e => setEmail(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSubmit()} placeholder="you@company.com" className="search-shell w-full px-4 py-3.5 text-sm bg-transparent outline-none" /></label>
             <label className="block"><span className="eyebrow block mb-2">Password</span><input type="password" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSubmit()} placeholder="••••••••" className="search-shell w-full px-4 py-3.5 text-sm bg-transparent outline-none" /></label>
             {mode === 'signup' && password.length > 0 && password.length < 6 && <p className="text-amber-300 text-xs">Password must be at least 6 characters.</p>}
             {error && <p className="text-red-300 bg-red-400/5 border border-red-400/20 rounded-lg p-3 text-xs">{error}</p>}
-            {message && <p className="text-[#79f2ca] bg-[#79f2ca]/5 border border-[#79f2ca]/20 rounded-lg p-3 text-xs">{message}</p>}
-            <button onClick={handleSubmit} disabled={loading || !email || !password} className="teal-button w-full py-4 rounded-xl font-bold text-sm disabled:opacity-40 flex items-center justify-center gap-2">{loading ? 'Connecting...' : mode === 'login' ? 'Continue' : 'Create workspace'} {!loading && <ArrowRight size={16} />}</button>
+            {message && <p className="text-violet-200 bg-violet-400/10 border border-violet-400/20 rounded-lg p-3 text-xs">{message}</p>}
+            <button onClick={handleSubmit} disabled={loading || !email || !password} className="purple-button w-full py-4 text-sm disabled:opacity-40">{loading ? 'Connecting...' : mode === 'login' ? 'Continue' : 'Create workspace'} {!loading && <ArrowRight size={16} />}</button>
           </div>
           <p className="text-[10px] text-white/20 mt-8 leading-5">By continuing, you agree to use AlphaSignal for research purposes only. This is not financial advice.</p>
         </MotionDiv>
       </section>
     </main>
+    </div>
   )
 }

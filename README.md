@@ -156,6 +156,7 @@ alphasignal/
 ## Run Locally
 
 > For a complete step-by-step guide, see **[SETUP.md](./SETUP.md)**.
+> For an implementation-level architecture, feature, tradeoff, and interview walkthrough, see **[PROJECT_DEEP_DIVE.md](./PROJECT_DEEP_DIVE.md)**.
 
 ### Prerequisites
 - Python **3.11** (TensorFlow 2.21 requires ≤ Python 3.12)

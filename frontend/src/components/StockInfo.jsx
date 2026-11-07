@@ -15,7 +15,7 @@ export default function StockInfo({ info }) {
           <p className="eyebrow mb-3">Asset overview</p>
           <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">{info.name}</h1>
           <div className="flex items-center gap-2 mt-2">
-            <span className="text-[#79f2ca] text-xs mono">{info.ticker}</span>
+            <span className="text-violet-300 text-xs mono">{info.ticker}</span>
             <span className="w-1 h-1 bg-white/20 rounded-full"></span>
             <span className="text-xs bg-white/5 border border-white/10 text-white/50 px-2 py-0.5 rounded-md">{info.sector}</span>
             <span className="text-xs bg-white/5 border border-white/10 text-white/50 px-2 py-0.5 rounded-md">{info.currency}</span>

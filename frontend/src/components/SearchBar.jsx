@@ -16,8 +16,8 @@ export default function SearchBar({ onSearch }) {
 
   return (
     <div className="flex gap-3 mb-10">
-      <div className="search-shell flex-1 flex items-center px-4 md:px-5 gap-3">
-        <Search className="text-[#79f2ca] w-4 h-4 flex-shrink-0" />
+      <div className="search-shell command-bar flex-1 flex items-center px-4 md:px-5 gap-3">
+        <Search className="text-zinc-400 w-4 h-4 flex-shrink-0" />
         <input
           type="text"
           value={input}

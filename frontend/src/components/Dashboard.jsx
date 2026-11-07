@@ -43,7 +43,7 @@ export default function Dashboard({ ticker }) {
 
   if (loading) return (
     <div className="flex flex-col items-center justify-center mt-32 gap-4">
-      <div className="w-10 h-10 border-2 border-emerald-400/30 border-t-emerald-400 rounded-full animate-spin"></div>
+      <div className="w-10 h-10 border-2 border-violet-400/25 border-t-violet-300 rounded-full animate-spin shadow-[0_0_24px_rgba(167,139,250,.45)]"></div>
       <p className="text-white/30 text-sm">Analyzing {ticker}...</p>
       <p className="text-white/20 text-xs max-w-xs text-center">
         First request may take up to 45 seconds while the server wakes up.

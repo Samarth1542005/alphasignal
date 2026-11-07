@@ -73,7 +73,7 @@ const PredictionPanel = ({ ticker, currency = "USD" }) => {
           <h2 className="panel-title">7-day price prediction</h2>
           <p className="panel-subtitle">LSTM model forecast. Auxiliary features are frozen during rollout.</p>
         </div>
-        <span className="status-pill text-[#79f2ca] border-[#79f2ca]/20"><Sparkles size={12} /> AI powered
+        <span className="status-pill text-violet-200 border-violet-400/30"><Sparkles size={12} /> AI powered
         </span>
       </div>
 
