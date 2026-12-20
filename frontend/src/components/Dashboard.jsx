@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getStockSummary } from '../api/stockApi'
+import { getBacktest, getStockSummary } from '../api/stockApi'
 import StockInfo from './StockInfo'
 import DecisionPanel from './DecisionPanel'
 import PriceChart from './PriceChart'
@@ -8,40 +8,55 @@ import PredictionPanel from "./PredictionPanel";
 import SentimentPanel from "./SentimentPanel";
 import BacktestPanel from "./BacktestPanel";
 
-export default function Dashboard({ ticker }) {
+function lookupError(err, ticker) {
+  const status = err.response?.status
+  if (status === 400 || status === 422) {
+    return 'Check the ticker format. Try AAPL or TCS.NS.'
+  }
+  if (status === 404 && err.response.data?.code === 'ticker_not_found') {
+    return `No quote found for “${ticker}”. Check the symbol and exchange suffix, such as .NS for NSE stocks.`
+  }
+  if (status === 429) return 'Too many searches. Wait a minute and try again.'
+  if (err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT') {
+    return `The request for ${ticker} timed out. Please try again.`
+  }
+  if (err.code === 'ERR_NETWORK') return 'Could not reach the server. Check your connection and try again.'
+  return `Market data for ${ticker} is temporarily unavailable. Please try again in a few seconds.`
+}
+
+export default function Dashboard({ ticker, onRetry }) {
   const [summary, setSummary] = useState(null)
-  const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
   useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true)
-      setError(null)
-      setSummary(null)
-      try {
-        const summaryData = await getStockSummary(ticker)
-        if (!summaryData?.info) {
-          throw new Error('incomplete_data')
-        }
-        setSummary(summaryData)
-      } catch (err) {
-        if (err.code === 'ECONNABORTED' || err.message?.includes('timeout')) {
-          setError(`Request timed out for "${ticker}". The server may be starting up — please try again in 30 seconds.`)
-        } else if (err.response?.status === 404) {
-          setError(`"${ticker}" not found. Please check the ticker symbol (e.g. AAPL, RELIANCE.NS, TCS.NS).`)
-        } else if (err.message === 'incomplete_data') {
-          setError(`Could not fetch complete data for "${ticker}". The ticker may be invalid or delisted.`)
-        } else {
-          setError(`Could not load data for "${ticker}". Please try again.`)
-        }
-      } finally {
-        setLoading(false)
-      }
-    }
-    fetchData()
+    let active = true
+    getStockSummary(ticker).then(data => {
+      if (!data?.info || (!data.decision && !data.analysis_unavailable)) throw new Error('Incomplete summary')
+      if (active) setSummary(data)
+    }).catch(err => {
+      if (active) setError(lookupError(err, ticker))
+    })
+    return () => { active = false }
   }, [ticker])
 
-  if (loading) return (
+  const [backtest, setBacktest] = useState(null)
+  const [backtestError, setBacktestError] = useState(null)
+  useEffect(() => {
+    if (!summary?.decision) return
+    let active = true
+    getBacktest(ticker).then(result => {
+      if (!result?.horizons?.length) throw new Error('Missing forecast metrics')
+      if (active) setBacktest(result)
+    }).catch(err => {
+      if (!active) return
+      setBacktestError(err.response?.status === 400
+        ? err.response.data.detail
+        : 'Walk-forward results are unavailable.')
+    })
+    return () => { active = false }
+  }, [summary, ticker])
+
+  if (!summary && !error) return (
     <div className="flex flex-col items-center justify-center mt-32 gap-4">
       <div className="w-10 h-10 border-2 border-violet-400/25 border-t-violet-300 rounded-full animate-spin shadow-[0_0_24px_rgba(167,139,250,.45)]"></div>
       <p className="text-white/30 text-sm">Analyzing {ticker}...</p>
@@ -54,7 +69,22 @@ export default function Dashboard({ ticker }) {
   if (error) return (
     <div className="flex items-center justify-center mt-32">
       <div className="bg-red-400/5 border border-red-400/20 rounded-xl px-6 py-4">
-        <p className="text-red-400 text-sm">{error}</p>
+        <p role="alert" className="text-red-400 text-sm">{error}</p>
+        <button type="button" onClick={onRetry} className="ghost-button mt-3 px-4 py-2 text-sm">
+          Retry {ticker}
+        </button>
+      </div>
+    </div>
+  )
+
+  if (summary.analysis_unavailable) return (
+    <div className="terminal-dashboard flex flex-col gap-4">
+      <StockInfo info={summary.info} />
+      <div className="surface p-5 text-sm" role="status">
+        Price history is temporarily unavailable. We need it to calculate the indicators and recommendation.
+        <button type="button" onClick={onRetry} className="ghost-button ml-3 px-4 py-2">
+          Retry analysis
+        </button>
       </div>
     </div>
   )
@@ -71,9 +101,9 @@ export default function Dashboard({ ticker }) {
         </div>
       </div>
       <IndicatorsPanel indicators={summary.indicators} />
-      <PredictionPanel ticker={ticker} currency={summary.info.currency} />
+      <PredictionPanel horizons={backtest?.horizons} ticker={ticker} currency={summary.info.currency} />
       <SentimentPanel ticker={ticker} />
-      <BacktestPanel ticker={ticker} currency={summary.info.currency} />
+      <BacktestPanel results={backtest} error={backtestError} ticker={ticker} currency={summary.info.currency} />
     </div>
   )
 }

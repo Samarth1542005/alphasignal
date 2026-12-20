@@ -17,7 +17,7 @@ const features = [
   {
     icon: Target,
     title: 'A clear recommendation',
-    copy: 'RSI, MACD, moving averages, and Bollinger Bands are weighed into BUY, SELL, or HOLD, with a confidence score and the reasons written out.',
+    copy: 'RSI, MACD, moving averages, and Bollinger Bands are weighed into BUY, SELL, or HOLD, with an indicator score and the reasons written out.',
   },
   {
     icon: Globe2,
@@ -26,27 +26,27 @@ const features = [
   },
   {
     icon: BrainCircuit,
-    title: 'A 7-day price forecast',
-    copy: 'A two-layer LSTM trains on three years of daily prices for the ticker you search, then projects the next seven sessions.',
+    title: 'A 7-session price forecast',
+    copy: 'Each of the next seven sessions gets its own estimate based on price moves, volume and volatility.',
   },
   {
     icon: BarChart3,
     title: 'A stock screener you can read',
-    copy: 'News is scored with FinBERT. Volatility is labeled low, medium, or high. A backtest shows how earlier calls lined up with later prices.',
+    copy: 'News is scored with FinBERT. Volatility is labeled low, medium, or high. A backtest shows how historical forecasts lined up with later prices.',
   },
 ]
 
 const steps = [
   { n: '01', title: 'Search a stock', copy: 'Type any NSE or NYSE symbol. The workspace does not ask you to configure a model.' },
   { n: '02', title: 'The models run', copy: 'Price history feeds the forecast. Headlines feed sentiment. Technicals feed the recommendation.' },
-  { n: '03', title: 'Read the result', copy: 'One decision, a seven-day path, sentiment, and the indicators used to get there.' },
-  { n: '04', title: 'Check past calls', copy: 'A backtest compares earlier recommendations with what the price actually did on that name.' },
+  { n: '03', title: 'Read the result', copy: 'One decision, a seven-session forecast, sentiment, and the indicators used to get there.' },
+  { n: '04', title: 'Check forecasts', copy: 'A backtest compares historical price forecasts with what the price actually did on that name.' },
 ]
 
 const faqs = [
   {
     q: 'What is AlphaSignal?',
-    a: 'A research workspace for listed stocks. Search a ticker and you get a BUY, SELL, or HOLD call, a 7-day price forecast, news sentiment, technical indicators, and a backtest of earlier calls.',
+    a: 'A research workspace for listed stocks. Search a ticker and you get a BUY, SELL, or HOLD call, a 7-session price forecast, news sentiment, technical indicators, and a backtest of price forecasts.',
   },
   {
     q: 'Is this financial advice?',
@@ -57,12 +57,12 @@ const faqs = [
     a: 'NSE and NYSE symbols. Indian names use the .NS suffix, such as TCS.NS or RELIANCE.NS. US names such as AAPL, NVDA, and TSLA work as written.',
   },
   {
-    q: 'How does the 7-day forecast work?',
-    a: 'A two-layer LSTM trains on about three years of daily prices for the ticker you searched, then projects the next seven sessions. The first run can take a few minutes while the model trains.',
+    q: 'How does the 7-session forecast work?',
+    a: 'The model estimates each session relative to the latest close. The backtest shows how often the forecast got the direction right and how its price error compares with using the last close.',
   },
   {
     q: 'Where does the news sentiment come from?',
-    a: 'Recent headlines for the ticker are scored with FinBERT, a language model trained on financial text, so coverage is labeled positive, negative, or neutral.',
+    a: 'FinBERT classifies company headlines as positive, negative or neutral. A label identifies when the app falls back to keywords. Sentiment is separate from price forecasts and technical signals.',
   },
 ]
 
@@ -81,7 +81,7 @@ const plans = [
     price: '$0',
     cadence: 'included',
     blurb: 'The full workspace, open while AlphaSignal is in beta.',
-    items: ['7-day LSTM forecast', 'FinBERT headline scoring', 'Backtest of past calls', 'NSE and NYSE symbols', 'Risk labeled in plain language'],
+    items: ['7-session forecast', 'FinBERT headline scoring', 'Forecast backtest', 'NSE and NYSE symbols', 'Risk labeled in plain language'],
     cta: 'Open workspace',
     featured: true,
     badge: 'Included',
@@ -172,7 +172,7 @@ function PreviewCard() {
         </div>
         <div className="flex items-center gap-2">
           <span className="preview-chip">Signal BUY</span>
-          <span className="preview-chip quiet">78% confidence</span>
+          <span className="preview-chip quiet">Score +5 of 7</span>
         </div>
       </div>
       <div className="preview-tabs">
@@ -225,7 +225,7 @@ export default function LandingPage({ onLogin, onRegister }) {
             <span className="pill-badge"><Sparkles size={12} /> Stock research, made readable</span>
             <h1>Find a clearer read on any listed stock.</h1>
             <p>
-              AlphaSignal brings a recommendation, a 7-day forecast, and headline sentiment into one workspace, so you can see the model and the reasons behind it.
+              AlphaSignal brings a recommendation, a 7-session forecast, and headline sentiment into one workspace, so you can see the model and the reasons behind it.
             </p>
             <div className="hero-actions">
               <button onClick={start} className="white-button">
@@ -256,11 +256,11 @@ export default function LandingPage({ onLogin, onRegister }) {
             <p>From a first ticker to a name you already follow, AlphaSignal lays out the decision, the forecast, the news, and the risk in one place.</p>
           </div>
           <div className="feature-grid">
-            {features.map(({ icon: Icon, title, copy }) => (
-              <article key={title} className="feature-card">
-                <span className="feature-icon"><Icon size={18} strokeWidth={1.75} /></span>
-                <h3>{title}</h3>
-                <p>{copy}</p>
+            {features.map(feature => (
+              <article key={feature.title} className="feature-card">
+                <span className="feature-icon"><feature.icon size={18} strokeWidth={1.75} /></span>
+                <h3>{feature.title}</h3>
+                <p>{feature.copy}</p>
                 <a href="#screener" className="learn-more">Learn more <ChevronRight size={14} /></a>
               </article>
             ))}

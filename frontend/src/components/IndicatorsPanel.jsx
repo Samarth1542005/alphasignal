@@ -96,8 +96,8 @@ export default function IndicatorsPanel({ indicators }) {
       <div className="panel-heading">
         <div><p className="eyebrow mb-2 flex items-center gap-2"><BarChart3 size={13} /> Signal matrix</p>
         <h2 className="panel-title">Technical indicators</h2>
-        <p className="panel-subtitle">The six signals currently shaping the AI decision.</p></div>
-        <span className="status-pill text-white/35"><CircleHelp size={12} /> Live model inputs</span>
+        <p className="panel-subtitle">These indicators contribute to the technical signal.</p></div>
+        <span className="status-pill text-white/35"><CircleHelp size={12} /> Technical indicators</span>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
         {cards.map((item, i) => (

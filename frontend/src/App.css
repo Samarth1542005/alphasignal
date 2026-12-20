@@ -467,3 +467,10 @@
   .dashboard-main { padding-top: 24px; }
   .orb { height: 280px; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .terminal-dashboard { animation: dashboard-enter 250ms ease-out; }
+  @keyframes dashboard-enter {
+    from { opacity: 0; transform: translateY(12px); }
+  }
+}

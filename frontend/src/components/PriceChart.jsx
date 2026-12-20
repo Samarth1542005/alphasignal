@@ -22,20 +22,22 @@ export default function PriceChart({ ticker, currency }) {
   const symbol = new Intl.NumberFormat('en-IN', { style: 'currency', currency: currency || 'USD' }).formatToParts(0).find(part => part.type === 'currency')?.value || '$'
 
   useEffect(() => {
+    let active = true
     const fetchHistory = async () => {
       setLoading(true)
       setError(null)
       setHistory(null)
       try {
         const data = await getStockHistory(ticker, selectedPeriod)
-        setHistory(data)
+        if (active) setHistory(data)
       } catch {
-        setError('Failed to load price history.')
+        if (active) setError('Failed to load price history.')
       } finally {
-        setLoading(false)
+        if (active) setLoading(false)
       }
     }
     fetchHistory()
+    return () => { active = false }
   }, [ticker, selectedPeriod])
 
   const data = history?.data?.map(d => ({

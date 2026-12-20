@@ -1,170 +1,93 @@
+"""Direct, regularized forecasts from completed daily stock bars."""
+from dataclasses import dataclass
+from datetime import time
+
 import numpy as np
 import pandas as pd
-import yfinance as yf
-import pickle
-import os
-import glob
-from datetime import date
-from sklearn.preprocessing import MinMaxScaler
-from tensorflow.keras.models import Sequential
-from tensorflow.keras.layers import LSTM, Dense, Dropout, BatchNormalization
-from tensorflow.keras.callbacks import EarlyStopping, ReduceLROnPlateau
-from tensorflow.keras.optimizers import Adam
-from tensorflow.keras.models import load_model
-import threading
 
-# ── Constants ────────────────────────────────────────────────────────────────
-SEQ_LEN    = 120        # 2x original (60), still lightweight
-N_FEATURES = 8          # Close, Volume, RSI, MACD, MACD_Signal, BB_PCT, VOLATILITY, VOL_RATIO
-DATA_PERIOD = "3y"      # good balance of history vs. download/training time
-CACHE_DIR  = os.path.join(os.path.dirname(__file__), "..", "cache", "models")
-FEAT_COLS  = ["Close", "Volume", "RSI", "MACD", "MACD_Signal", "BB_PCT", "VOLATILITY", "VOL_RATIO"]
+from app.services.yf_client import fetch_history
+
+HORIZONS = range(1, 8)
+LOOKBACK = 756
+MIN_TRAIN = 120
+RIDGE = 2000.0
 
 
-# ── Cache helpers (daily key so model auto-refreshes each day) ───────────────
-def get_cache_paths(ticker):
-    safe  = ticker.replace(".", "_")
-    today = date.today().strftime("%Y%m%d")
-    base  = os.path.join(CACHE_DIR, f"{safe}_{today}_v{N_FEATURES}")
-    return base + "_model.keras", base + "_scaler.pkl", base + "_feat_scaler.pkl"
-
-def is_cached(ticker):
-    mp, sp, fp = get_cache_paths(ticker)
-    return os.path.exists(mp) and os.path.exists(sp) and os.path.exists(fp)
-
-# ── Locks ────────────────────────────────────────────────────────────────────
-_locks = {}
-_locks_lock = threading.Lock()
-
-def get_lock(ticker: str):
-    with _locks_lock:
-        if ticker not in _locks:
-            _locks[ticker] = threading.Lock()
-        return _locks[ticker]
-
-def get_or_train_artifacts(ticker: str):
-    with get_lock(ticker):
-        if is_cached(ticker):
-            mp, sp, fp = get_cache_paths(ticker)
-            model = load_model(mp)
-            with open(sp, "rb") as f:
-                close_scaler = pickle.load(f)
-            with open(fp, "rb") as f:
-                feat_scaler = pickle.load(f)
-            df = download_and_engineer(ticker)
-            return model, close_scaler, feat_scaler, df
-        else:
-            return train_and_cache(ticker)
+@dataclass(frozen=True)
+class MarketSeries:
+    dates: pd.DatetimeIndex
+    close: np.ndarray
+    features: np.ndarray
+    volatility: np.ndarray
 
 
-# ── Feature engineering ──────────────────────────────────────────────────────
-def add_features(df: pd.DataFrame) -> pd.DataFrame:
-    close  = df["Close"]
-    volume = df["Volume"]
+def prepare_series(bars: pd.DataFrame) -> MarketSeries:
+    """All features at row t use only bars through the close of t."""
+    if bars.empty or not isinstance(bars.index, pd.DatetimeIndex):
+        raise ValueError("Daily history with exchange dates is required.")
+    bars = bars.sort_index()
+    bars = bars.loc[~bars.index.duplicated(keep="last")]
+    close = bars["Close"].astype(float)
+    if not (np.isfinite(close) & (close > 0)).all():
+        raise ValueError("Invalid daily closing prices.")
 
-    # RSI (14-period)
-    delta = close.diff()
-    gain  = delta.clip(lower=0).ewm(com=13, min_periods=14).mean()
-    loss  = (-delta.clip(upper=0)).ewm(com=13, min_periods=14).mean()
-    df["RSI"] = 100 - (100 / (1 + gain / (loss + 1e-9)))
+    vol = np.log(close).diff().rolling(20).std().clip(lower=0.002)
+    opening = bars["Open"].where(bars["Open"] > 0, close.shift())
+    span = bars["High"] - bars["Low"]
+    position = ((2 * close - bars["High"] - bars["Low"]) / span.where(span > 0)).fillna(0)
+    volume = bars["Volume"]
+    typical = volume.rolling(20).mean()
+    features = pd.DataFrame({
+        "constant": 1.0,
+        "intraday": np.log(close / opening) / vol,
+        "overnight": np.log(opening / close.shift()) / vol,
+        "close_position": position,
+        "relative_volume": volume / typical.where(typical > 0) - 1,
+        "mean_position": 2 * position.rolling(5).mean(),
+    }).clip(-3, 3).fillna(0)
 
-    # MACD (12/26/9)
-    ema12 = close.ewm(span=12, adjust=False).mean()
-    ema26 = close.ewm(span=26, adjust=False).mean()
-    df["MACD"]        = ema12 - ema26
-    df["MACD_Signal"] = df["MACD"].ewm(span=9, adjust=False).mean()
-
-    # Bollinger Band position: 0 = at lower band, 1 = at upper band
-    sma20      = close.rolling(20).mean()
-    std20      = close.rolling(20).std()
-    upper      = sma20 + 2 * std20
-    lower      = sma20 - 2 * std20
-    band_range = (upper - lower).replace(0, np.nan)
-    df["BB_PCT"] = ((close - lower) / band_range).clip(0, 1)
-
-    # 14-day rolling volatility (std of daily returns)
-    df["VOLATILITY"] = close.pct_change().rolling(14).std()
-
-    # Volume ratio: current vs 20-day average (clipped to avoid extremes)
-    df["VOL_RATIO"] = (volume / volume.rolling(20).mean()).clip(0, 5)
-
-    return df.dropna()
-
-def download_and_engineer(ticker: str) -> pd.DataFrame:
-    raw = yf.download(ticker, period=DATA_PERIOD, interval="1d", auto_adjust=True)
-    df  = raw[["Close", "Volume"]].copy()
-    return add_features(df)
+    # Discard warm-up once, preserving the exact session spacing of targets.
+    return MarketSeries(close.index[20:], close.to_numpy()[20:],
+                        features.to_numpy()[20:], vol.to_numpy()[20:])
 
 
-# ── Sequence builder ─────────────────────────────────────────────────────────
-def build_sequences(scaled_features, scaled_close):
-    X, y = [], []
-    for i in range(SEQ_LEN, len(scaled_features)):
-        X.append(scaled_features[i - SEQ_LEN:i])
-        y.append(scaled_close[i, 0])
-    return np.array(X), np.array(y)
+def load_series(ticker: str) -> MarketSeries:
+    bars = fetch_history(ticker, period="5y")
+    # Yahoo can include a still-changing daily bar. Use local exchange time.
+    tz = bars.index.tz
+    if tz is not None and not bars.empty:
+        now = pd.Timestamp.now(tz=tz)
+        cutoff = time(15, 30) if ticker.endswith((".NS", ".BO")) else time(16)
+        if bars.index[-1].date() == now.date() and now.time() < cutoff:
+            bars = bars.iloc[:-1]
+    series = prepare_series(bars)
+    if len(series.close) < MIN_TRAIN + max(HORIZONS):
+        raise ValueError("At least 147 daily prices are needed for a seven-session forecast.")
+    if round(float(series.close[-1]), 2) <= 0:
+        raise ValueError("Closing price is below the supported precision.")
+    return series
 
 
-# ── Lightweight 2-layer model (M4 Air friendly) ──────────────────────────────
-def build_model():
-    model = Sequential([
-        LSTM(128, return_sequences=True, input_shape=(SEQ_LEN, N_FEATURES)),
-        BatchNormalization(),
-        Dropout(0.2),
+def forecast_at(series: MarketSeries, origin: int, horizon: int) -> float:
+    """Fit only labels observed by origin. Every horizon has its own target."""
+    if horizon not in HORIZONS or not 0 <= origin < len(series.close):
+        raise ValueError("Invalid forecast origin or horizon.")
+    end = origin + 1 - horizon
+    if end < MIN_TRAIN:
+        raise ValueError("Not enough completed returns for this horizon.")
+    start = max(0, end - LOOKBACK)
+    x = series.features[start:end]
+    prices = series.close
+    returns = np.log(prices[start + horizon:origin + 1] / prices[start:end])
 
-        LSTM(64, return_sequences=False),
-        BatchNormalization(),
-        Dropout(0.2),
+    # Fit expected direction with strong shrinkage toward no change. Using signs
+    # keeps single outsized returns from dominating the regression.
+    gram = x.T @ x + RIDGE * np.eye(x.shape[1])
+    weights = np.linalg.solve(gram, x.T @ np.sign(returns))
+    signal = np.clip(series.features[origin] @ weights, -1, 1)
 
-        Dense(32, activation="relu"),
-        Dense(1)
-    ])
-    model.compile(optimizer=Adam(learning_rate=1e-3), loss="huber")
-    return model
-
-
-# ── Train + cache ────────────────────────────────────────────────────────────
-def train_and_cache(ticker: str):
-    os.makedirs(CACHE_DIR, exist_ok=True)
-
-    safe = ticker.replace(".", "_")
-    for f in glob.glob(os.path.join(CACHE_DIR, f"{safe}_*")):
-        try:
-            os.remove(f)
-        except OSError:
-            pass
-
-    df = download_and_engineer(ticker)
-    if len(df) < SEQ_LEN + 50:
-        raise ValueError(f"Not enough data for {ticker}")
-
-    feat_scaler  = MinMaxScaler()
-    close_scaler = MinMaxScaler()
-
-    scaled_features = feat_scaler.fit_transform(df[FEAT_COLS].values)
-    scaled_close    = close_scaler.fit_transform(df[["Close"]].values)
-
-    X, y  = build_sequences(scaled_features, scaled_close)
-    split = int(len(X) * 0.8)
-
-    model = build_model()
-    model.fit(
-        X[:split], y[:split],
-        epochs=50,                          # reduced from 100
-        batch_size=64,                      # larger batch = fewer steps = faster
-        validation_data=(X[split:], y[split:]),
-        callbacks=[
-            EarlyStopping(monitor="val_loss", patience=8, restore_best_weights=True),
-            ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=4, min_lr=1e-5),
-        ],
-        verbose=0,
-    )
-
-    model_path, scaler_path, feat_scaler_path = get_cache_paths(ticker)
-    model.save(model_path)
-    with open(scaler_path, "wb") as f:
-        pickle.dump(close_scaler, f)
-    with open(feat_scaler_path, "wb") as f:
-        pickle.dump(feat_scaler, f)
-
-    return model, close_scaler, feat_scaler, df
+    # Restore price units using the typical size of an h-session move, scaled
+    # to volatility at the origin. Never feed predictions back as observations.
+    magnitude = np.median(np.abs(returns) / series.volatility[start:end])
+    move = signal * magnitude * series.volatility[origin]
+    return round(float(prices[origin] * np.exp(move)), 2)

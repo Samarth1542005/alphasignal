@@ -1,101 +1,46 @@
-import pandas as pd
-from app.services.yf_client import fetch_info, fetch_fast_info, fetch_history
+import math
+
+from app.services.yf_client import MarketDataUnavailable, fetch_info, fetch_history
 
 
 def get_stock_history(ticker: str, period: str = "1y", interval: str = None):
-    try:
-        if interval is None:
-            if period == "1d":
-                interval = "5m"
-            elif period in ("5d", "1mo"):
-                interval = "1h"
-            else:
-                interval = "1d"
+    if interval is None:
+        interval = {"1d": "5m", "5d": "1h", "1mo": "1h"}.get(period, "1d")
 
-        df = fetch_history(ticker, period=period, interval=interval)
-
-        if df is None or df.empty:
-            return None
-
-        df = df.reset_index()
-
-        date_col = "Datetime" if "Datetime" in df.columns else "Date"
-        df = df.rename(columns={date_col: "Date"})
-
-        df["Date"] = pd.to_datetime(df["Date"])
-
-        if hasattr(df["Date"].dt, "tz") and df["Date"].dt.tz is not None:
-            df["Date"] = df["Date"].dt.tz_convert(None)
-
-        if period == "1d":
-            df["Date"] = df["Date"].dt.strftime("%H:%M")
-        elif period in ["5d", "1mo"]:
-            df["Date"] = df["Date"].dt.strftime("%d %b %H:%M")
-        else:
-            df["Date"] = df["Date"].dt.strftime("%Y-%m-%d")
-
-        df = df[["Date", "Open", "High", "Low", "Close", "Volume"]]
-        df = df.round(2)
-
-        return df.to_dict(orient="records")
-
-    except Exception as e:
-        print(f"Error fetching history for {ticker}: {e}")
-        return None
+    df = fetch_history(ticker, period=period, interval=interval)
+    # Keep exchange-local timestamps. UTC conversion shifts NSE daily bars back a day.
+    date_format = {"1d": "%H:%M", "5d": "%d %b %H:%M", "1mo": "%d %b %H:%M"}
+    rows = df[["Open", "High", "Low", "Close", "Volume"]].round(2)
+    rows.insert(0, "Date", df.index.strftime(date_format.get(period, "%Y-%m-%d")))
+    return rows.replace([float("inf"), float("-inf"), float("nan")], None).to_dict(orient="records")
 
 
-def _safe_fi(fi, *attrs):
-    """Try multiple attribute names on fast_info, return first non-None non-zero value."""
-    for attr in attrs:
-        try:
-            val = getattr(fi, attr, None)
-            if val is not None and val != 0:
-                return val
-        except Exception:
-            pass
+def _number(value):
+    if isinstance(value, (int, float)) and math.isfinite(value):
+        return value
     return None
 
 
-def get_stock_info(ticker: str):
-    try:
-        fi   = fetch_fast_info(ticker)
-        info = fetch_info(ticker)
+def get_stock_info(ticker: str, latest_close=None, *, quote_only=False):
+    info = fetch_info(ticker, confirm_missing=quote_only)
+    price = _number(info.get("currentPrice")) or _number(info.get("regularMarketPrice"))
+    use_close = not price or price < 0
+    if use_close:
+        if quote_only:
+            raise MarketDataUnavailable(ticker)
+        if latest_close is None:
+            latest_close = float(fetch_history(ticker)["Close"].iloc[-1])
+        price = round(latest_close, 2)
 
-        # Try both snake_case and camelCase attribute names across yfinance versions
-        current_price = (
-            _safe_fi(fi, "last_price", "lastPrice", "regularMarketPrice")
-            or info.get("currentPrice", info.get("regularMarketPrice", 0))
-        )
-
-        # If we still have no price, the ticker is invalid — return None
-        if not current_price:
-            print(f"No price found for {ticker} — likely invalid ticker")
-            return None
-
-        return {
-            "ticker": ticker,
-            "name": info.get("longName", info.get("shortName", ticker)),
-            "sector": info.get("sector", "N/A"),
-            "current_price": current_price,
-            "currency": (
-                _safe_fi(fi, "currency")
-                or info.get("currency", "USD")
-            ),
-            "market_cap": (
-                _safe_fi(fi, "market_cap", "marketCap")
-                or info.get("marketCap", 0)
-            ),
-            "pe_ratio": info.get("trailingPE", 0),
-            "52_week_high": (
-                _safe_fi(fi, "year_high", "yearHigh", "fiftyTwoWeekHigh")
-                or info.get("fiftyTwoWeekHigh", 0)
-            ),
-            "52_week_low": (
-                _safe_fi(fi, "year_low", "yearLow", "fiftyTwoWeekLow")
-                or info.get("fiftyTwoWeekLow", 0)
-            ),
-        }
-
-    except Exception as e:
-        print(f"Error fetching info for {ticker}: {e}")
-        return None
+    return {
+        "ticker": ticker,
+        "name": info.get("longName") or info.get("shortName") or ticker,
+        "sector": info.get("sector") or "N/A",
+        "current_price": price,
+        "price_source": "close" if use_close else "quote",
+        "currency": info.get("currency") or ("INR" if ticker.endswith((".NS", ".BO")) else "USD"),
+        "market_cap": _number(info.get("marketCap")),
+        "pe_ratio": _number(info.get("trailingPE")),
+        "52_week_high": _number(info.get("fiftyTwoWeekHigh")),
+        "52_week_low": _number(info.get("fiftyTwoWeekLow")),
+    }

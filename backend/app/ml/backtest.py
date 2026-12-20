@@ -1,68 +1,58 @@
+"""Walk-forward scoring with the same forecast function used in production."""
 import numpy as np
-import pickle
-from .train import (
-    SEQ_LEN, N_FEATURES, FEAT_COLS, get_or_train_artifacts
-)
+
+from .train import HORIZONS, MIN_TRAIN, MarketSeries, forecast_at, load_series
+
+
+def score_points(points):
+    actual = np.array([p["actual"] for p in points])
+    prior = np.array([p["reference_price"] for p in points])
+    predicted = np.array([p["predicted"] for p in points])
+    error = np.abs(predicted - actual)
+    relative = error / actual
+    correct = (actual - prior) * (predicted - prior) > 0
+    return {
+        "count": len(points),
+        "correct_direction": int(correct.sum()),
+        "directional_accuracy": round(float(correct.mean() * 100), 2),
+        "rmse": round(float(np.sqrt(np.mean(error ** 2))), 2),
+        "mae": round(float(error.mean()), 2),
+        "mape": round(float(relative.mean() * 100), 4),
+        "baseline_mape": round(float(np.mean(np.abs(prior - actual) / actual) * 100), 4),
+        "within_2pct": round(float((relative < 0.02).mean() * 100), 2),
+    }
+
+
+def walk_forward(series: MarketSeries, sessions: int = 90):
+    # Start each horizon on the same date with enough observed labels to fit all seven.
+    first = max(MIN_TRAIN + max(HORIZONS) - 1, len(series.close) - sessions - 1)
+    if first + max(HORIZONS) >= len(series.close):
+        raise ValueError("Not enough history for a seven-session backtest.")
+    dates = series.dates.strftime("%Y-%m-%d")
+    prices = np.array([round(float(p), 2) for p in series.close])
+    if (prices[first:] <= 0).any():
+        raise ValueError("Prices are below the supported precision for scoring.")
+    results = []
+    for h in HORIZONS:
+        points = [
+            {
+                "as_of": dates[i],
+                "date": dates[i + h],
+                "reference_price": float(prices[i]),
+                "actual": float(prices[i + h]),
+                "predicted": forecast_at(series, i, h),
+            }
+            for i in range(first, len(prices) - h)
+        ]
+        results.append({"session": h, **score_points(points), "data_points": points})
+    return results
 
 
 def run_backtest(ticker: str):
-    model, close_scaler, feat_scaler, df = get_or_train_artifacts(ticker)
-
-    scaled_features = feat_scaler.transform(df[FEAT_COLS].values)
-    actual_prices   = df["Close"].values.flatten()
-    actual_dates    = df.index
-
-    results = []
-    for i in range(90, 0, -1):
-        end_idx = len(scaled_features) - i
-        if end_idx < SEQ_LEN:
-            continue
-
-        inp         = scaled_features[end_idx - SEQ_LEN:end_idx].reshape(1, SEQ_LEN, N_FEATURES)
-        pred_scaled = model.predict(inp, verbose=0)[0][0]
-        pred_price  = close_scaler.inverse_transform([[pred_scaled]])[0][0]
-
-        results.append({
-            "date":      actual_dates[end_idx].strftime("%Y-%m-%d"),
-            "actual":    round(float(actual_prices[end_idx]), 2),
-            "predicted": round(float(pred_price), 2),
-        })
-
-    if not results:
-        raise ValueError("Not enough data for backtest")
-
-    actuals = np.array([r["actual"]    for r in results])
-    preds   = np.array([r["predicted"] for r in results])
-
-    rmse = round(float(np.sqrt(np.mean((actuals - preds) ** 2))), 2)
-    mae  = round(float(np.mean(np.abs(actuals - preds))), 2)
-    mape = round(float(np.mean(np.abs((actuals - preds) / np.where(actuals == 0, 1e-9, actuals))) * 100), 2)
-
-    correct_dir = sum(
-        1 for i in range(1, len(results))
-        if (results[i]["actual"] - results[i-1]["actual"]) *
-           (results[i]["predicted"] - results[i-1]["predicted"]) > 0
-    )
-    directional_accuracy = round(correct_dir / (len(results) - 1) * 100, 1) if len(results) > 1 else 0
-
-    within_2pct = round(
-        sum(1 for r in results if r["actual"] > 0 and abs(r["actual"] - r["predicted"]) / r["actual"] < 0.02)
-        / len(results) * 100, 1
-    )
-
-    verdict = (
-        "good"     if directional_accuracy >= 60 and mape <= 2 else
-        "moderate" if directional_accuracy >= 50 and mape <= 5 else
-        "poor"
-    )
-
-    return {
-        "ticker":               ticker,
-        "rmse":                 rmse,
-        "mae":                  mae,
-        "mape":                 mape,
-        "directional_accuracy": directional_accuracy,
-        "within_2pct":          within_2pct,
-        "verdict":              verdict,
-        "data_points":          results,
-    }
+    horizons = walk_forward(load_series(ticker))
+    # Keep the original next-session fields for existing API clients.
+    first = horizons[0]
+    verdict = "poor"
+    if first["mape"] < first["baseline_mape"]:
+        verdict = "good" if first["directional_accuracy"] >= 60 else "moderate"
+    return {"ticker": ticker, **first, "verdict": verdict, "horizons": horizons}

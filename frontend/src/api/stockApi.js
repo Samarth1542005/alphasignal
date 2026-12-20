@@ -1,38 +1,37 @@
 import axios from 'axios'
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'https://samarth1542005-stock-predictor-api.hf.space/api'
-
 const api = axios.create({
-  baseURL: BASE_URL,
-  timeout: 90000, // 90 seconds — HF Space cold starts can take ~45s
+  baseURL: import.meta.env.VITE_API_URL || 'https://samarth1542005-stock-predictor-api.hf.space/api',
+  timeout: 90000, // Allow for a cold start on the hosted API.
 })
 
-export const getStockSummary = async (ticker) => {
-  const response = await api.get(`/stock/${ticker}/summary`)
-  return response.data
+// Share concurrent requests, including React StrictMode's second effect.
+// Reuse successful, expensive panel results briefly when revisiting a ticker.
+const pending = new Map()
+const recent = new Map()
+
+function getStockData(ticker, endpoint, reuse = false) {
+  const url = `/stock/${encodeURIComponent(ticker)}/${endpoint}`
+  const cached = recent.get(url)
+  if (cached && cached.expires > Date.now()) return Promise.resolve(cached.data)
+  if (pending.has(url)) return pending.get(url)
+
+  const request = api.get(url).then(({ data }) => {
+    if (reuse) {
+      recent.set(url, { data, expires: Date.now() + 60000 })
+      if (recent.size > 30) recent.delete(recent.keys().next().value)
+    }
+    return data
+  }).finally(() => pending.delete(url))
+
+  pending.set(url, request)
+  return request
 }
 
-export const getStockHistory = async (ticker, period = '1y') => {
-  const response = await api.get(`/stock/${ticker}/history?period=${period}`)
-  return response.data
-}
-
-export const getStockIndicators = async (ticker) => {
-  const response = await api.get(`/stock/${ticker}/indicators`)
-  return response.data
-}
-
-export const getPrediction = async (ticker) => {
-  const response = await api.get(`/stock/${ticker}/predict`)
-  return response.data
-}
-
-export const getSentiment = async (ticker) => {
-  const response = await api.get(`/stock/${ticker}/sentiment`)
-  return response.data
-}
-
-export const getBacktest = async (ticker) => {
-  const response = await api.get(`/stock/${ticker}/backtest`)
-  return response.data
-}
+export const getStockSummary = ticker => getStockData(ticker, 'summary')
+export const getStockHistory = (ticker, period = '1y') =>
+  getStockData(ticker, `history?period=${encodeURIComponent(period)}`)
+export const getStockIndicators = ticker => getStockData(ticker, 'indicators')
+export const getPrediction = ticker => getStockData(ticker, 'predict', true)
+export const getSentiment = ticker => getStockData(ticker, 'sentiment', true)
+export const getBacktest = ticker => getStockData(ticker, 'backtest', true)

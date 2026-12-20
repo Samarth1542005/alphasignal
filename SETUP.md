@@ -8,12 +8,11 @@ This guide walks you through running the entire AlphaSignal stack on your local 
 
 | Tool | Required Version | Install Link |
 |---|---|---|
-| **Python** | 3.11 (recommended — TensorFlow 2.x requires ≤ 3.12) | [python.org](https://python.org) |
+| **Python** | 3.11 (tested) | [python.org](https://python.org) |
 | **Node.js** | 18+ (20 LTS recommended) | [nodejs.org](https://nodejs.org) |
 | **npm** | Bundled with Node.js | — |
 | **Git** | Any recent version | [git-scm.com](https://git-scm.com) |
 
-> **Important:** Use **Python 3.11** specifically. TensorFlow 2.21 does **not** support Python 3.12+ and will fail to install.
 
 ---
 
@@ -28,7 +27,7 @@ alphasignal/
 │   │   ├── limiter.py
 │   │   ├── routers/   ← API route handlers
 │   │   ├── services/  ← Business logic (data, indicators, sentiment)
-│   │   └── ml/        ← LSTM training, prediction, backtesting
+│   │   └── ml/        ← Forecasting and walk-forward backtesting
 │   └── requirements.txt
 ├── frontend/          ← React + Vite + Tailwind CSS
 │   ├── src/
@@ -108,20 +107,12 @@ VITE_API_URL=http://localhost:8000/api
 
 ## Step 3 — Set Up the Backend
 
-> **Apple Silicon (M1/M2/M3) Mac?** TensorFlow 2.21 has **no standard pip wheel** for
-> Python 3.12+ on Apple Silicon. You **must** use Python 3.11 and create a **fresh, clean** venv.
-> If your system `python3.11 -m venv` creates a venv that shows `python3.14` in the bin folder,
-> it means an old stale venv existed — delete it first (`rm -rf venv`) then recreate.
-
 ### 3a. Create a Clean Python 3.11 Virtual Environment
 
 ```bash
 cd backend
 
-# Remove any old/stale venv first
-rm -rf venv
-
-# Create a fresh Python 3.11 venv (must be exactly 3.11)
+# Create a Python 3.11 environment if needed
 python3.11 -m venv venv
 
 # Activate it
@@ -134,7 +125,6 @@ Verify the venv is using Python 3.11:
 ```bash
 python --version
 # Must print: Python 3.11.x
-# If it says 3.12, 3.13, or 3.14 — stop, delete the venv, and recreate
 ```
 
 ### 3b. Install Dependencies
@@ -144,11 +134,7 @@ pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-> **Note:** The first install takes several minutes — it downloads TensorFlow (~500 MB), PyTorch (~800 MB),
-> and the HuggingFace Transformers stack (FinBERT). This is normal.
-
-If you see `ERROR: No matching distribution found for tensorflow==2.21.0`, your venv is **not** Python 3.11.
-Run `python --version` to confirm, then follow 3a again.
+The first install includes PyTorch and Transformers for FinBERT. Price forecasting uses NumPy and pandas.
 
 ### 3c. Start the Backend Server
 
@@ -233,23 +219,11 @@ create policy "Users access own holdings" on holdings
 
 ---
 
-## How the ML Model Works (First Request)
+## How price forecasts work
 
-When you search a ticker for the first time, the backend:
+The backend requests five years of daily data and fits seven small regressions in memory. Each uses only completed returns through the forecast date. The backtest repeats the same fit at past closes. The endpoints share cached market data. Existing saved neural-network models are unused.
 
-1. Downloads **3 years of daily OHLCV data** from Yahoo Finance
-2. Engineers 8 features: `Close, Volume, RSI, MACD, MACD_Signal, BB_PCT, VOLATILITY, VOL_RATIO`
-3. Trains a **two-layer LSTM** model (120-day sequence window) on 80% of the data
-4. Saves the trained model and scalers to `backend/app/cache/models/`
-
-**This takes 1–3 minutes on the first request** depending on your machine. Subsequent requests for the same ticker are instant (served from cache). Models auto-retrain once per day.
-
-To pre-warm popular tickers before a demo, hit the predict endpoint manually:
-
-```bash
-curl http://localhost:8000/api/stock/AAPL/predict
-curl http://localhost:8000/api/stock/TCS.NS/predict
-```
+To run the offline regression tests from `backend`, use `python -m unittest discover -s tests`. See [forecast evaluation](FORECAST_EVALUATION.md) for the live benchmark.
 
 ---
 
@@ -263,8 +237,8 @@ All endpoints are accessible at `http://localhost:8000` once the backend is runn
 | `GET` | `/api/stock/{ticker}/info` | Company info, price, market cap |
 | `GET` | `/api/stock/{ticker}/history?period=1y` | OHLCV price history |
 | `GET` | `/api/stock/{ticker}/indicators` | RSI, MACD, Bollinger Bands, SMA 20/50 |
-| `GET` | `/api/stock/{ticker}/decision` | BUY/SELL/HOLD with confidence score |
-| `GET` | `/api/stock/{ticker}/predict` | 7-day LSTM price prediction |
+| `GET` | `/api/stock/{ticker}/decision` | BUY/SELL/HOLD with technical score |
+| `GET` | `/api/stock/{ticker}/predict` | Seven-session price forecast |
 | `GET` | `/api/stock/{ticker}/sentiment` | FinBERT news sentiment analysis |
 | `GET` | `/api/stock/{ticker}/backtest` | Model backtest metrics (RMSE, MAPE, etc.) |
 
@@ -283,17 +257,11 @@ cd backend
 uvicorn app.main:app --reload
 ```
 
-### TensorFlow installation fails on Python 3.12+
-TensorFlow 2.21 requires Python ≤ 3.12. Use Python 3.11 explicitly:
-```bash
-python3.11 -m venv venv
-```
-
 ### `VITE_SUPABASE_URL` not found — warning in browser console
 Make sure you created `frontend/.env.local` (not `frontend/.env`). Vite uses `.env.local` for local overrides. Always restart `npm run dev` after editing env files.
 
-### First prediction times out
-The first request trains the LSTM — this takes 1–3 minutes. The frontend timeout is set to 90 seconds. If on a slow machine, wait for the backend logs to show training completion before retrying.
+### Forecast unavailable
+A forecast needs at least 147 completed daily prices. A seven-session backtest needs 154. Newly listed stocks can still show quotes and available indicators.
 
 ### `yfinance` returning empty / no data
 Indian NSE stocks require the `.NS` suffix — e.g., `TCS.NS`, `RELIANCE.NS`, `INFY.NS`. US stocks use plain symbols: `AAPL`, `NVDA`, `TSLA`.

@@ -25,7 +25,7 @@ const CustomTooltip = ({ active, payload, label, currency }) => {
   return null;
 };
 
-const PredictionPanel = ({ ticker, currency = "USD" }) => {
+const PredictionPanel = ({ ticker, currency = "USD", horizons }) => {
   const [predictions, setPredictions] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -39,8 +39,8 @@ const PredictionPanel = ({ ticker, currency = "USD" }) => {
       try {
         const data = await getPrediction(ticker);
         setPredictions(data.predictions);
-      } catch {
-        setError("Failed to load predictions. Please try again.");
+      } catch (err) {
+        setError(err.response?.status === 400 ? err.response.data.detail : "Failed to load predictions. Please try again.");
       } finally {
         setLoading(false);
       }
@@ -53,35 +53,33 @@ const PredictionPanel = ({ ticker, currency = "USD" }) => {
     return date.toLocaleDateString("en-IN", { month: "short", day: "numeric" });
   };
 
-  const chartData = predictions.map((p) => ({
+  const start = predictions[0];
+  const chartData = predictions.map(p => ({
     date: formatDate(p.date),
     price: p.predicted_price,
   }));
-
-  const minPrice = predictions.length
-    ? Math.min(...predictions.map((p) => p.predicted_price)) * 0.999
-    : 0;
-  const maxPrice = predictions.length
-    ? Math.max(...predictions.map((p) => p.predicted_price)) * 1.001
-    : 0;
+  if (start?.as_of) chartData.unshift({ date: formatDate(start.as_of), price: start.reference_price });
+  const prices = chartData.map(p => p.price);
+  const minPrice = prices.length ? Math.min(...prices) * 0.99 : 0;
+  const maxPrice = prices.length ? Math.max(...prices) * 1.01 : 0;
 
   return (
     <div className="panel-shell p-5 md:p-6">
       <div className="panel-heading">
         <div>
           <p className="eyebrow flex items-center gap-2 mb-2"><BrainCircuit size={13} /> Forward view</p>
-          <h2 className="panel-title">7-day price prediction</h2>
-          <p className="panel-subtitle">LSTM model forecast. Auxiliary features are frozen during rollout.</p>
+          <h2 className="panel-title">7-session price forecast</h2>
+          <p className="panel-subtitle">Each forecast starts from the same closing price. Dates are estimates and may shift for holidays.</p>
         </div>
-        <span className="status-pill text-violet-200 border-violet-400/30"><Sparkles size={12} /> AI powered
+        <span className="status-pill text-violet-200 border-violet-400/30"><Sparkles size={12} /> Direct forecasts
         </span>
       </div>
 
       {loading && (
         <div className="flex flex-col items-center justify-center py-16 gap-3">
           <div className="w-8 h-8 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
-          <p className="text-gray-400 text-sm">Training model for {ticker}...</p>
-          <p className="text-gray-600 text-xs">This may take 2-3 minutes on first load</p>
+          <p className="text-gray-400 text-sm">Estimating prices for {ticker}...</p>
+
         </div>
       )}
 
@@ -93,6 +91,9 @@ const PredictionPanel = ({ ticker, currency = "USD" }) => {
 
       {!loading && !error && predictions.length > 0 && (
         <>
+          {start.as_of && <p className="text-white/65 text-sm mb-4">
+            Starting close on {start.as_of} · {new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(start.reference_price)}
+          </p>}
           <div className="h-48 mb-6">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={chartData} margin={{ top: 5, right: 5, left: 0, bottom: 0 }}>
@@ -119,7 +120,7 @@ const PredictionPanel = ({ ticker, currency = "USD" }) => {
                 />
                 <Tooltip content={<CustomTooltip currency={currency} />} />
                 <Area
-                  type="monotone"
+                  type="linear"
                   dataKey="price"
                   stroke="#10b981"
                   strokeWidth={2}
@@ -131,21 +132,22 @@ const PredictionPanel = ({ ticker, currency = "USD" }) => {
             </ResponsiveContainer>
           </div>
 
-          <div className="border border-white/10 rounded-xl overflow-hidden">
+          <div className="border border-white/10 rounded-xl overflow-x-auto">
             <table className="data-table w-full text-sm">
               <thead>
                 <tr>
-                  <th className="text-left text-white/35 font-medium px-4 py-3 text-[10px] uppercase tracking-wider">Date</th>
+                  <th className="text-left text-white/35 font-medium px-4 py-3 text-[10px] uppercase tracking-wider">Est. date</th>
                   <th className="text-right text-white/35 font-medium px-4 py-3 text-[10px] uppercase tracking-wider">Predicted price</th>
-                  <th className="text-right text-white/35 font-medium px-4 py-3 text-[10px] uppercase tracking-wider">Change</th>
+                  <th className="text-right text-white/35 font-medium px-4 py-3 text-[10px] uppercase tracking-wider">From close</th>
+                  <th className="text-right text-white/50 font-medium px-4 py-3 text-[10px] uppercase tracking-wider">Avg. past error</th>
                 </tr>
               </thead>
               <tbody>
-                {predictions.map((p, i) => {
-                  const prev = i === 0 ? p.predicted_price : predictions[i - 1].predicted_price;
-                  const change = p.predicted_price - prev;
-                  const changePct = ((change / prev) * 100).toFixed(2);
-                  const isPositive = change >= 0;
+                {predictions.map(p => {
+                  const pastError = horizons?.find(row => row.session === p.session)?.mape;
+                  const change = p.predicted_price - p.reference_price;
+                  const changePct = (change / p.reference_price * 100).toFixed(2);
+                  const isPositive = change > 0;
                   return (
                     <tr
                       key={p.date}
@@ -161,8 +163,11 @@ const PredictionPanel = ({ ticker, currency = "USD" }) => {
                       <td className="px-4 py-3 text-right text-white font-medium">
                         {new Intl.NumberFormat("en-IN", { style: "currency", currency, minimumFractionDigits: 2 }).format(p.predicted_price)}
                       </td>
-                      <td className={`px-4 py-3 text-right font-medium ${isPositive ? "text-emerald-400" : "text-red-400"}`}>
-                        {i === 0 ? "—" : `${isPositive ? "+" : ""}${changePct}%`}
+                      <td className={`px-4 py-3 text-right font-medium ${!change ? "text-white/60" : isPositive ? "text-emerald-400" : "text-red-400"}`}>
+                        {!p.reference_price ? "—" : `${isPositive ? "+" : ""}${changePct}%`}
+                      </td>
+                      <td className="px-4 py-3 text-right text-white/70">
+                        {pastError == null ? "—" : `${pastError.toFixed(2)}%`}
                       </td>
                     </tr>
                   );
@@ -170,6 +175,12 @@ const PredictionPanel = ({ ticker, currency = "USD" }) => {
               </tbody>
             </table>
           </div>
+          {horizons && (
+            <p className="mt-3 text-xs text-white/55">
+              Past error is the average absolute percentage error for that many sessions ahead.
+              Small forecast changes can be much smaller than the typical error.
+            </p>
+          )}
         </>
       )}
     </div>

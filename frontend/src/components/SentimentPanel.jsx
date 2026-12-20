@@ -2,6 +2,13 @@ import { useState, useEffect } from "react";
 import { getSentiment } from "../api/stockApi";
 import { ExternalLink, Newspaper, Radio } from "lucide-react";
 
+const scorerNames = {
+  finbert: "FinBERT",
+  keyword: "Keyword fallback",
+  mixed: "FinBERT + keyword fallback",
+  none: "No coverage",
+};
+
 const SentimentBadge = ({ sentiment }) => {
   const config = {
     positive: "bg-emerald-400/10 text-emerald-400 border-emerald-400/20",
@@ -42,9 +49,9 @@ const SentimentPanel = ({ ticker }) => {
   }, [ticker]);
 
   const overallConfig = {
-    positive: { color: "text-emerald-400", label: "Bullish Sentiment" },
-    negative: { color: "text-red-400", label: "Bearish Sentiment" },
-    neutral: { color: "text-amber-400", label: "Neutral Sentiment" },
+    positive: { color: "text-emerald-400", label: "Positive coverage" },
+    negative: { color: "text-red-400", label: "Negative coverage" },
+    neutral: { color: "text-amber-400", label: "Neutral coverage" },
   };
 
   return (
@@ -54,10 +61,10 @@ const SentimentPanel = ({ ticker }) => {
         <div>
           <p className="eyebrow flex items-center gap-2 mb-2"><Newspaper size={13} /> Market narrative</p>
           <h2 className="panel-title">News sentiment</h2>
-          <p className="panel-subtitle">Powered by FinBERT AI · recent headlines scored for tone.</p>
+          <p className="panel-subtitle">Headline tone over the past week. Newer stories carry more weight.</p>
         </div>
-        <span className="status-pill text-blue-300 border-blue-300/20"><Radio size={12} className="animate-pulse" />
-          Live news
+        <span className="status-pill text-blue-300 border-blue-300/20"><Radio size={12} aria-hidden="true" />
+          {loading ? "Analyzing…" : scorerNames[data?.scorer] ?? "Scorer unavailable"}
         </span>
       </div>
 
@@ -85,6 +92,11 @@ const SentimentPanel = ({ ticker }) => {
             </div>
           ) : (
             <div>
+              {(data.scorer === "keyword" || data.scorer === "mixed") && (
+                <p className="text-amber-300 text-sm mb-3" role="status">
+                  FinBERT was unavailable for some or all stories. Keyword scores may miss context.
+                </p>
+              )}
               {/* Summary Card */}
               <div className="metric-tile p-5 mb-6">
                 <div className="flex items-center justify-between mb-4">
@@ -93,7 +105,7 @@ const SentimentPanel = ({ ticker }) => {
                     <p className={`text-2xl font-bold ${overallConfig[data.overall_sentiment]?.color}`}>
                       {overallConfig[data.overall_sentiment]?.label}
                     </p>
-                    <p className="text-gray-500 text-xs mt-1">Based on {data.headline_count} headlines</p>
+                    <p className="text-gray-500 text-xs mt-1">{data.headline_count} {data.headline_count === 1 ? "headline" : "headlines"}{data.headline_count < 3 ? " · Limited coverage" : ""}</p>
                   </div>
                   <SentimentBadge sentiment={data.overall_sentiment} />
                 </div>
@@ -135,10 +147,10 @@ const SentimentPanel = ({ ticker }) => {
                       <p className="text-gray-300 text-sm leading-relaxed flex-1 font-medium">{h.title}</p>
                       <SentimentBadge sentiment={h.sentiment} />
                     </div>
-                    <div className="flex items-center gap-3 mt-3">
-                      <span className="text-gray-600 text-xs">{h.source}</span>
+                    <div className="flex flex-wrap items-center gap-3 mt-3">
+                      <span className="text-white/60 text-xs">{h.source}</span>
                       <span className="text-gray-800 text-xs">•</span>
-                      <span className="text-gray-600 text-xs">
+                      <span className="text-white/60 text-xs">
                         {new Date(h.published_at).toLocaleDateString("en-IN", {
                           day: "numeric",
                           month: "short",
@@ -146,7 +158,8 @@ const SentimentPanel = ({ ticker }) => {
                       </span>
                       <span className="text-gray-800 text-xs">•</span>
                       <span className="text-white/45 text-xs bg-white/5 px-1.5 py-0.5 rounded flex items-center gap-1">
-                        {(h.score * 100).toFixed(0)}% Conf.
+                        {scorerNames[h.scorer] ?? "Unknown scorer"}
+                        {h.scorer === "finbert" && h.score != null && ` · ${(h.score * 100).toFixed(0)}% label confidence`}
                         <ExternalLink size={10} />
                       </span>
                     </div>

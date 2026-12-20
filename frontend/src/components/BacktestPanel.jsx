@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   ResponsiveContainer,
   LineChart,
@@ -7,9 +7,7 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
 } from "recharts";
-import { getBacktest } from "../api/stockApi";
 import { Crosshair, Gauge } from "lucide-react";
 
 const CustomTooltip = ({ active, payload, label, currency }) => {
@@ -28,34 +26,10 @@ const CustomTooltip = ({ active, payload, label, currency }) => {
   return null;
 };
 
-const verdictConfig = {
-  good: { color: "text-emerald-400", bg: "bg-emerald-400/10", border: "border-emerald-400/20", label: "Good Accuracy" },
-  moderate: { color: "text-amber-400", bg: "bg-amber-400/10", border: "border-amber-400/20", label: "Moderate Accuracy" },
-  poor: { color: "text-red-400", bg: "bg-red-400/10", border: "border-red-400/20", label: "Poor Accuracy" },
-};
-
-const BacktestPanel = ({ ticker, currency = "USD" }) => {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    if (!ticker) return;
-    const fetchData = async () => {
-      setLoading(true);
-      setError(null);
-      setData(null);
-      try {
-        const result = await getBacktest(ticker);
-        setData(result);
-      } catch {
-        setError("Failed to run backtest.");
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
-  }, [ticker]);
+const BacktestPanel = ({ ticker, currency = "USD", results, error }) => {
+  const [horizon, setHorizon] = useState(1);
+  const data = results?.horizons.find(row => row.session === horizon);
+  const loading = !results && !error;
 
   const formatDate = (dateStr) => {
     const date = new Date(dateStr + "T00:00:00");
@@ -65,26 +39,30 @@ const BacktestPanel = ({ ticker, currency = "USD" }) => {
   const chartData = data?.data_points.map((p) => ({
     date: formatDate(p.date),
     Actual: p.actual,
-    Predicted: p.predicted,
+    Forecast: p.predicted,
+    Baseline: p.reference_price,
   }));
 
-  const allPrices = data?.data_points.flatMap((p) => [p.actual, p.predicted]) || [];
+  const allPrices = data?.data_points.flatMap((p) => [p.actual, p.predicted, p.reference_price]) || [];
   const minPrice = allPrices.length ? Math.min(...allPrices) * 0.999 : 0;
   const maxPrice = allPrices.length ? Math.max(...allPrices) * 1.001 : 0;
 
-  const verdict = data ? verdictConfig[data.verdict] : null;
+  const delta = data && data.baseline_mape - data.mape;
+  const comparison = Math.abs(delta) < 0.01
+    ? "Similar to last close"
+    : delta > 0 ? "Lower error than last close" : "Higher error than last close";
 
   return (
     <div className="panel-shell p-5 md:p-6">
       <div className="panel-heading">
         <div>
-          <p className="eyebrow flex items-center gap-2 mb-2"><Crosshair size={13} /> Model validation</p>
-          <h2 className="panel-title">Model backtest</h2>
-          <p className="panel-subtitle">Predicted vs actual · last 90 days.</p>
+          <p className="eyebrow flex items-center gap-2 mb-2"><Crosshair size={13} /> Walk-forward validation</p>
+          <h2 className="panel-title">Forecast accuracy</h2>
+          <p className="panel-subtitle">Each forecast uses only data available at its starting close.</p>
         </div>
-        {data && verdict && (
-          <span className={`status-pill ${verdict.color} ${verdict.bg} ${verdict.border}`}><Gauge size={12} />
-            {verdict.label}
+        {data && (
+          <span className="status-pill text-violet-200 border-violet-400/30">
+            <Gauge size={12} /> {comparison}
           </span>
         )}
       </div>
@@ -105,21 +83,36 @@ const BacktestPanel = ({ ticker, currency = "USD" }) => {
 
       {!loading && !error && data && (
         <div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+          <div className="flex flex-wrap items-center gap-2 mb-4" role="group" aria-label="Forecast horizon">
+            <span className="text-white/60 text-sm mr-1">Sessions ahead</span>
+            {results.horizons.map(row => (
+              <button key={row.session} type="button" onClick={() => setHorizon(row.session)}
+                aria-pressed={horizon === row.session}
+                className={`rounded-md px-3 py-1.5 text-xs ${horizon === row.session
+                  ? "bg-violet-300 text-[#1a0533]" : "bg-white/5 text-white/70 hover:bg-white/10"}`}>
+                {row.session}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4" aria-live="polite">
             {[
-              { label: "RMSE", value: new Intl.NumberFormat("en-IN", { style: "currency", currency, minimumFractionDigits: 2 }).format(data.rmse), desc: "Avg price error", color: "text-blue-400" },
-              { label: "MAPE", value: `${data.mape}%`, desc: "% error from actual", color: "text-amber-400" },
-              { label: "Within 2%", value: `${data.within_2pct}%`, desc: "Predictions within 2% of actual", color: "text-purple-400" },
-              { label: "Directional", value: `${data.directional_accuracy}%`, desc: "Up/down accuracy", color: "text-emerald-400" },
+              { label: "Price error", value: `${data.mape.toFixed(2)}%`, desc: "Mean absolute percentage error", color: "text-emerald-400" },
+              { label: "Baseline error", value: `${data.baseline_mape.toFixed(2)}%`, desc: "If the price stayed at its starting close", color: "text-violet-300" },
+              { label: "Within 2%", value: `${data.within_2pct}%`, desc: "Forecasts within 2% of the actual close", color: "text-blue-400" },
+              { label: "Direction", value: `${data.directional_accuracy}%`, desc: `${data.correct_direction} of ${data.count} forecasts correct`, color: "text-amber-400" },
             ].map((m, i) => (
               <div key={i} className="metric-tile p-4">
                 <p className="eyebrow mb-1">{m.label}</p>
                 <p className={`text-2xl font-bold ${m.color}`}>{m.value}</p>
-                <p className="text-gray-600 text-xs mt-1">{m.desc}</p>
+                <p className="text-white/55 text-xs mt-1">{m.desc}</p>
               </div>
             ))}
           </div>
 
+          <p className="text-white/55 text-xs mb-4 leading-5">
+            {data.count} forecasts for {data.data_points[0].date} through {data.data_points.at(-1).date}.
+            {" "}Direction compares both prices with the starting close. Flat moves receive no credit.
+          </p>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData} margin={{ top: 5, right: 5, left: 0, bottom: 0 }}>
@@ -140,9 +133,7 @@ const BacktestPanel = ({ ticker, currency = "USD" }) => {
                   width={80}
                 />
                 <Tooltip content={<CustomTooltip currency={currency} />} />
-                <Legend
-                  wrapperStyle={{ fontSize: "12px", color: "#6b7280" }}
-                />
+                <Line dataKey="Baseline" stroke="#c4b5fd" strokeDasharray="3 5" dot={false} strokeWidth={1.5} />
                 <Line
                   type="monotone"
                   dataKey="Actual"
@@ -153,7 +144,7 @@ const BacktestPanel = ({ ticker, currency = "USD" }) => {
                 />
                 <Line
                   type="monotone"
-                  dataKey="Predicted"
+                  dataKey="Forecast"
                   stroke="#10b981"
                   strokeWidth={2}
                   strokeDasharray="5 5"
@@ -164,14 +155,18 @@ const BacktestPanel = ({ ticker, currency = "USD" }) => {
             </ResponsiveContainer>
           </div>
 
-          <div className="mt-4 flex items-center gap-6 justify-center">
+          <div className="mt-4 flex flex-wrap items-center gap-4 justify-center">
             <div className="flex items-center gap-2">
               <div className="w-6 h-0.5 bg-blue-400" />
               <span className="text-gray-500 text-xs">Actual Price</span>
             </div>
             <div className="flex items-center gap-2">
-              <div className="w-6 h-0.5 bg-emerald-400 border-dashed" style={{ borderTop: "2px dashed #10b981", background: "none" }} />
-              <span className="text-gray-500 text-xs">Predicted Price</span>
+              <div className="w-6 h-0.5 border-t-2 border-dashed border-emerald-400" />
+              <span className="text-gray-500 text-xs">Forecast</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-0.5 border-t-2 border-dotted border-violet-300" />
+              <span className="text-gray-500 text-xs">Starting close</span>
             </div>
           </div>
         </div>

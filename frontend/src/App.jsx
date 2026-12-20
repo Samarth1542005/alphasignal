@@ -1,18 +1,21 @@
-import { useState, useEffect } from 'react'
+import { lazy, Suspense, useState, useEffect } from 'react'
 import { supabase } from './lib/supabase'
 import LandingPage from './components/LandingPage'
-import AuthPage from './components/AuthPage'
 import SearchBar from './components/SearchBar'
-import Dashboard from './components/Dashboard'
-import { AnimatePresence, motion } from 'framer-motion'
 import { LogOut, Sparkles } from 'lucide-react'
 import './App.css'
-const MotionDiv = motion.div
+const AuthPage = lazy(() => import('./components/AuthPage'))
+const Dashboard = lazy(() => import('./components/Dashboard'))
 
 export default function App() {
   const [view, setView] = useState('landing')
   const [user, setUser] = useState(null)
-  const [ticker, setTicker] = useState(null)
+  const [search, setSearch] = useState(null)
+  const ticker = search?.ticker
+  const analyze = symbol => setSearch(previous => ({
+    ticker: symbol,
+    id: (previous?.id ?? 0) + 1,
+  }))
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -41,7 +44,7 @@ export default function App() {
     } catch {
       // Ignore 403s from expired tokens — local session is cleared regardless
     }
-    setTicker(null)
+    setSearch(null)
     setView('landing')
   }
 
@@ -55,11 +58,13 @@ export default function App() {
   }
   if (view === 'auth' || view === 'auth-login' || view === 'auth-signup') {
     return (
-      <AuthPage
-        initialMode={view === 'auth-signup' ? 'signup' : 'login'}
-        onBack={() => setView('landing')}
-        onAuth={(user) => { setUser(user); setView('app') }}
-      />
+      <Suspense fallback={<div className="violet-page" role="status">Loading…</div>}>
+        <AuthPage
+          initialMode={view === 'auth-signup' ? 'signup' : 'login'}
+          onBack={() => setView('landing')}
+          onAuth={(user) => { setUser(user); setView('app') }}
+        />
+      </Suspense>
     )
   }
 
@@ -86,13 +91,15 @@ export default function App() {
         <div className="flex items-end justify-between gap-5 mb-8">
           <div>
             <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">Research a stock</h1>
-            <p className="text-sm text-zinc-400 mt-2 max-w-xl">Search an NSE or NYSE ticker for a recommendation, a 7-day forecast, news sentiment, and technical indicators.</p>
+            <p className="text-sm text-zinc-400 mt-2 max-w-xl">Search an NSE or NYSE ticker for a recommendation, a 7-session forecast, news sentiment, and technical indicators.</p>
           </div>
         </div>
-        <SearchBar onSearch={setTicker} />
-        <AnimatePresence mode="wait">
-          {ticker && <MotionDiv key={ticker} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .45 }}><Dashboard ticker={ticker} /></MotionDiv>}
-        </AnimatePresence>
+        <SearchBar onSearch={analyze} />
+        {ticker && (
+          <Suspense key={search.id} fallback={<p role="status">Loading dashboard…</p>}>
+            <Dashboard ticker={ticker} onRetry={() => analyze(ticker)} />
+          </Suspense>
+        )}
         {!ticker && (
           <div className="surface mt-8 flex flex-col items-center justify-center gap-5 text-center px-6 py-16">
             <div>
@@ -103,7 +110,7 @@ export default function App() {
               {['TCS.NS', 'RELIANCE.NS', 'INFY.NS', 'AAPL', 'NVDA', 'TSLA'].map(s => (
                 <button
                   key={s}
-                  onClick={() => setTicker(s)}
+                  onClick={() => analyze(s)}
                   className="ticker-chip px-3.5 py-2 text-xs mono"
                 >
                   {s}

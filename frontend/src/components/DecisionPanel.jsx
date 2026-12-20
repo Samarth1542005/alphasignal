@@ -1,7 +1,7 @@
 import { Activity, ShieldAlert, Sparkles } from 'lucide-react'
 
 export default function DecisionPanel({ summary }) {
-  const { decision, confidence, risk, reasons } = summary
+  const { decision, score, risk, reasons } = summary
 
   const decisionConfig = {
     BUY:  { color: 'text-emerald-400', bg: 'bg-emerald-400/8', border: 'border-emerald-400/20', dot: 'bg-emerald-400' },
@@ -23,20 +23,20 @@ export default function DecisionPanel({ summary }) {
 
       <div className={`${config.bg} ${config.border} border rounded-2xl p-6 text-center relative overflow-hidden`}>
         <Sparkles className="absolute right-4 top-4 opacity-30" size={16} />
-        <p className="eyebrow mb-4">AI recommendation</p>
+        <p className="eyebrow mb-4">Technical signal</p>
         <div className="flex items-center justify-center gap-3">
           <div className={`w-2.5 h-2.5 rounded-full ${config.dot} shadow-[0_0_16px_currentColor]`}></div>
           <p className={`text-4xl font-black tracking-tight ${config.color}`}>{decision}</p>
         </div>
         <div className="mt-4">
           <div className="flex justify-between text-xs text-white/30 mb-1">
-            <span className="mono">Confidence</span>
-            <span>{confidence}%</span>
+            <span className="mono">Indicator score</span>
+            <span>{score > 0 ? "+" : ""}{score} (−7 to +7)</span>
           </div>
           <div className="w-full bg-black/20 rounded-full h-1.5">
             <div
               className={`h-1.5 rounded-full ${config.dot}`}
-              style={{ width: `${confidence}%` }}
+              style={{ width: `${Math.abs(score ?? 0) / 7 * 100}%` }}
             ></div>
           </div>
         </div>

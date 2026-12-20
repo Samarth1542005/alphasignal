@@ -35,8 +35,8 @@ export default function AuthPage({ onAuth, onBack, initialMode = 'login' }) {
           <h1 className="text-4xl font-semibold tracking-tight leading-tight mt-5">Research any listed stock in one place.</h1>
           <ul className="mt-8 space-y-3 text-sm text-zinc-300 leading-6">
             <li>BUY, SELL, or HOLD, with the reasoning written out.</li>
-            <li>A 7-day LSTM forecast and FinBERT news sentiment.</li>
-            <li>A backtest of how earlier calls lined up with later prices.</li>
+            <li>A 7-session price forecast and FinBERT news sentiment.</li>
+            <li>A backtest of forecast errors against a last-close baseline.</li>
           </ul>
         </div>
         <p className="relative z-10 text-xs text-zinc-400 max-w-sm leading-5 flex gap-2"><ShieldCheck size={14} className="shrink-0 mt-0.5" /> For research. AlphaSignal is not a broker and does not give financial advice.</p>

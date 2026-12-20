@@ -3,9 +3,6 @@ from app.services.indicators import get_all_indicators
 def get_decision(ticker: str, period: str = "1y"):
     data = get_all_indicators(ticker, period)
 
-    if data is None:
-        return None
-
     latest = data["latest"]
     score = 0
     reasons = []
@@ -64,7 +61,7 @@ def get_decision(ticker: str, period: str = "1y"):
             else:
                 reasons.append(f"Price is within Bollinger Bands — normal volatility range")
 
-    if upper_band is not None and lower_band is not None and middle_band is not None:
+    if upper_band is not None and lower_band is not None and middle_band:
         band_width = (upper_band - lower_band) / middle_band * 100
         if band_width > 10:
             risk = "HIGH"

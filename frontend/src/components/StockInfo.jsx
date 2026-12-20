@@ -23,16 +23,16 @@ export default function StockInfo({ info }) {
         </div>
         <div className="text-right">
           <p className="text-4xl md:text-5xl font-extrabold text-white tracking-tight">{symbol}{info.current_price?.toLocaleString()}</p>
-          <p className="eyebrow mt-2">Current price</p>
+          <p className="eyebrow mt-2">{info.price_source === 'close' ? 'Latest available close' : 'Current price'}</p>
         </div>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-6">
         {[
-          { label: 'Market Cap', value: `${symbol}${formatMarketCap(info.market_cap)}`, color: 'text-white' },
+          { label: 'Market Cap', value: info.market_cap == null ? 'N/A' : `${symbol}${formatMarketCap(info.market_cap)}`, color: 'text-white' },
           { label: 'P/E Ratio', value: info.pe_ratio?.toFixed(2) || 'N/A', color: 'text-white' },
-          { label: '52W High', value: `${symbol}${info['52_week_high']?.toLocaleString()}`, color: 'text-emerald-400' },
-          { label: '52W Low', value: `${symbol}${info['52_week_low']?.toLocaleString()}`, color: 'text-red-400' },
+          { label: '52W High', value: info['52_week_high'] == null ? 'N/A' : `${symbol}${info['52_week_high'].toLocaleString()}`, color: 'text-emerald-400' },
+          { label: '52W Low', value: info['52_week_low'] == null ? 'N/A' : `${symbol}${info['52_week_low'].toLocaleString()}`, color: 'text-red-400' },
         ].map((item, i) => (
           <div key={i} className="surface surface-hover p-4">
             <p className="text-white/30 text-xs mb-1 uppercase tracking-wider">{item.label}</p>
