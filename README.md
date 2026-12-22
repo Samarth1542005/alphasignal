@@ -4,8 +4,8 @@
 
 **Built by Samarth Raut — 3rd Year AI & Data Science, PICT Pune**
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-black?style=flat-square)](https://alphasignal.vercel.app)
-[![Backend](https://img.shields.io/badge/Backend-Render-purple?style=flat-square)](https://alphasignal-api.onrender.com)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-black?style=flat-square)](https://alphasignal-tau.vercel.app)
+[![Backend](https://img.shields.io/badge/Backend-Modal-green?style=flat-square)](https://samarth1542005--alphasignal-api.us-east.modal.run/docs)
 [![GitHub](https://img.shields.io/badge/GitHub-Repository-181717?style=flat-square)](https://github.com/Samarth1542005/alphasignal)
 
 ---
@@ -36,7 +36,7 @@ AlphaSignal is a placement-ready, production-grade stock analysis platform that 
 - Risk classification — LOW / MEDIUM / HIGH based on volatility
 
 ### News Sentiment Analysis
-- Fetches latest financial headlines via NewsAPI
+- Fetches financial headlines from Yahoo and Google RSS, with optional NewsAPI and Finnhub sources
 - Each headline is scored using ProsusAI's FinBERT — a BERT model fine-tuned on financial text
 - Returns per-headline sentiment (positive / negative / neutral) with confidence score
 - Overall sentiment breakdown shown as a percentage bar
@@ -73,11 +73,11 @@ AlphaSignal is a placement-ready, production-grade stock analysis platform that 
 | ML — Price Prediction | Regularized regression with NumPy |
 | ML — Sentiment | HuggingFace Transformers + ProsusAI/FinBERT |
 | Stock Data | yfinance |
-| News Data | NewsAPI |
+| News Data | Yahoo Finance RSS, Google News RSS, optional NewsAPI and Finnhub |
 | Database | PostgreSQL via Supabase |
 | Auth | Supabase Auth |
 | Frontend Deployment | Vercel |
-| Backend Deployment | Render + HuggingFace Spaces |
+| Backend Deployment | Modal (Python 3.11, CPU) |
 
 ---
 
@@ -86,13 +86,11 @@ AlphaSignal is a placement-ready, production-grade stock analysis platform that 
 User (Browser)
       ↓
 React Frontend (Vercel)
-      ↓                        ↓
-FastAPI Backend (Render)    ML Service (HuggingFace Spaces)
-      ↓                        ↓
-  yfinance                  Ridge regression + FinBERT
-  NewsAPI                   
-      ↓
-Supabase PostgreSQL
+      ├── Supabase Auth + PostgreSQL
+      └── FastAPI (Modal)
+            ├── yfinance + news feeds
+            ├── Ridge regression + backtests
+            └── FinBERT
 ```
 
 ---
@@ -151,6 +149,60 @@ alphasignal/
 ```
 
 ---
+
+## Deploy on Modal
+
+From the repository root, set up a separate CLI environment once.
+
+```bash
+cd backend
+python3.11 -m venv venv-modal
+venv-modal/bin/python -m pip install modal==1.7.1
+venv-modal/bin/modal setup
+```
+
+For a new Modal workspace, first create a secret named
+`alphasignal-supabase-public` with `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
+Use the same public project URL and anonymous key that the frontend uses.
+Never use a service role key for this check.
+
+Run these commands from `backend/` for each release. The first build downloads
+FinBERT and checks inference before publishing the API. Only Python files from
+`app/` are included alongside the deployment module.
+
+```bash
+venv-modal/bin/modal deploy modal_app.py
+API=https://samarth1542005--alphasignal-api.us-east.modal.run
+curl -fsS "$API/health"
+curl -fsS "$API/api/stock/RELIANCE.NS/sentiment"
+```
+
+Use the deployment URL printed by Modal if it differs. Check for a healthy
+response and `scorer=finbert` when headlines are available. The public API
+scales from zero to three CPU containers. The first sentiment request can
+take longer while the model loads. Each container has its own rate limits,
+market data cache and temporary SQLite sentiment archive.
+
+The separate `check_supabase` function runs at midnight, 6 AM, noon and 6 PM
+India time. It requests zero rows from `holdings` through the Supabase REST API
+and retries once on failure. It runs without the ML image. This checks database
+access and may help prevent inactivity pauses on Free projects. It cannot
+resume a paused project. Inspect the schedule and results from `backend/`.
+
+```bash
+venv-modal/bin/modal function info alphasignal/check_supabase
+venv-modal/bin/modal function logs alphasignal/check_supabase --tail 10
+```
+
+RSS works without credentials. To add optional sources, create a Modal secret
+containing only `NEWS_API_KEY` and/or `FINNHUB_KEY`. Set
+`ALPHASIGNAL_NEWS_SECRET` to its name in the shell on each deploy that should
+use it. Never upload the local `.env` file.
+
+Vercel builds the React app with the production variable `VITE_API_URL` set
+to the Modal URL plus `/api`. Redeploy Vercel after changing that variable.
+If the frontend domain changes, update the allowed origin in
+`backend/app/main.py` and redeploy Modal.
 
 ## Run Locally
 

@@ -1,7 +1,7 @@
 import axios from 'axios'
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'https://samarth1542005-stock-predictor-api.hf.space/api',
+  baseURL: import.meta.env.VITE_API_URL || 'https://samarth1542005--alphasignal-api.us-east.modal.run/api',
   timeout: 90000, // Allow for a cold start on the hosted API.
 })
 

@@ -1,5 +1,6 @@
 # Virtual Environment
 backend/venv/
+backend/venv-modal/
 backend/venv-applesilicon/
 
 # Python cache
