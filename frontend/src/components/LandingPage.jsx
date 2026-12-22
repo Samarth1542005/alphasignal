@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import DashboardTour from './DashboardTour'
 import {
   ArrowRight,
   BarChart3,
@@ -6,7 +7,6 @@ import {
   ChevronRight,
   Globe2,
   LineChart,
-  Newspaper,
   Plus,
   ShieldCheck,
   Sparkles,
@@ -63,37 +63,6 @@ const faqs = [
   {
     q: 'Where does the news sentiment come from?',
     a: 'FinBERT classifies company headlines as positive, negative or neutral. A label identifies when the app falls back to keywords. Sentiment is separate from price forecasts and technical signals.',
-  },
-]
-
-const plans = [
-  {
-    name: 'Free',
-    price: '$0',
-    cadence: 'to start',
-    blurb: 'Search a ticker and read the research card.',
-    items: ['BUY, SELL, or HOLD with reasons', 'Technical indicators', 'News sentiment', 'One research workspace'],
-    cta: 'Start free',
-    featured: false,
-  },
-  {
-    name: 'Research',
-    price: '$0',
-    cadence: 'included',
-    blurb: 'The full workspace, open while AlphaSignal is in beta.',
-    items: ['7-session forecast', 'FinBERT headline scoring', 'Forecast backtest', 'NSE and NYSE symbols', 'Risk labeled in plain language'],
-    cta: 'Open workspace',
-    featured: true,
-    badge: 'Included',
-  },
-  {
-    name: 'Desk',
-    price: 'Custom',
-    cadence: 'for a team',
-    blurb: 'The same read, walked through for a shared watchlist.',
-    items: ['Everything in Research', 'A walkthrough of the models', 'Help choosing the first tickers'],
-    cta: 'Request a walkthrough',
-    featured: false,
   },
 ]
 
@@ -211,7 +180,7 @@ export default function LandingPage({ onLogin, onRegister }) {
             <a href="#top">Home</a>
             <a href="#platform">Platform</a>
             <a href="#screener">Screener</a>
-            <a href="#pricing">Pricing</a>
+            <a href="#tour">Dashboard tour</a>
             <a href="#contact">Contact</a>
           </div>
           <div className="flex items-center gap-2">
@@ -327,33 +296,7 @@ export default function LandingPage({ onLogin, onRegister }) {
           </div>
         </section>
 
-        <section id="pricing" className="section">
-          <div className="section-head">
-            <span className="pill-badge">Pricing</span>
-            <h2>Choose your plan</h2>
-            <p>The research workspace is free while AlphaSignal is open. No card required to search a stock.</p>
-          </div>
-          <div className="plan-grid">
-            {plans.map((plan) => (
-              <article key={plan.name} className={`plan-card ${plan.featured ? 'featured' : ''}`}>
-                {plan.badge && <span className="plan-badge">{plan.badge}</span>}
-                <p className="plan-name">{plan.name}</p>
-                <p className="plan-price">{plan.price} <span>{plan.cadence}</span></p>
-                <p className="plan-blurb">{plan.blurb}</p>
-                {plan.name === 'Desk' ? (
-                  <a href="#contact" className="ghost-button plan-cta">{plan.cta}</a>
-                ) : (
-                  <button onClick={start} className={plan.featured ? 'white-button plan-cta' : 'ghost-button plan-cta'}>{plan.cta}</button>
-                )}
-                <ul>
-                  {plan.items.map((item) => (
-                    <li key={item}><Newspaper size={13} /> {item}</li>
-                  ))}
-                </ul>
-              </article>
-            ))}
-          </div>
-        </section>
+        <DashboardTour />
 
         <footer id="contact" className="site-footer">
           <div>
@@ -366,7 +309,7 @@ export default function LandingPage({ onLogin, onRegister }) {
           <div className="footer-links">
             <a href="#platform">Platform</a>
             <a href="#screener">Screener</a>
-            <a href="#pricing">Pricing</a>
+            <a href="#tour">Dashboard tour</a>
             <a href="#faq">FAQ</a>
           </div>
           <p className="footer-note">AlphaSignal · 2026 · For research. Not a broker, and not financial advice.</p>
